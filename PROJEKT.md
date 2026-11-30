@@ -344,7 +344,18 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
 - [ ] Mehrseitiger Druck (Poster) für große Diagramme
 - [ ] n:m-Zwischentabellen optional als eine Linie
 - [ ] Chen-Ansicht
-- [ ] Optional: Modell über einen MCP-Server bereitstellen
+- [ ] Optional: Anbindung an generative KI (Idee 2026-11-30, noch nicht entschieden)
+  - Nutzen: Schema in Klartext erklären, Fragen zum Modell beantworten („Was hängt an
+    `kunde`?“), Kommentare und Teildiagramme vorschlagen, Designschwächen finden (FK ohne
+    Index, Tabellen ohne PK, uneinheitliche Namen), erste Entwürfe für Modell-Datenbanken
+  - Weg A (Favorit für den Anfang): Editor als **MCP-Server** – Claude Desktop o. Ä. fragt
+    das Modell ab; zuerst nur lesende Werkzeuge (`list_tables`, `describe_table`,
+    `find_relations`), später evtl. Modelltabellen anlegen
+  - Weg B: Assistent-Fenster im Editor, LLM über Claude-API oder lokal über Ollama
+  - Regeln: KI sieht nur das Modell im Editor, **nie** eine Datenbankverbindung (Abschnitt 13);
+    schreiben höchstens in Modell-Datenbanken, eingelesene bleiben schreibgeschützt;
+    Vorschläge statt Automatik, alles über Undo/Redo; Funktion optional, weil das Schema bei
+    Cloud-Modellen den Rechner verlässt (Alternative: lokales Modell)
 
 ## 11. Testen
 
@@ -471,6 +482,7 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
 - Klären: Box ohne DB-Rahmen, nicht bearbeitbar (Weg unbekannt)
 - UNIQUE-Häkchen direkt an der Spalte im Tabelleneditor, gefilterte eindeutige Indexe
 - Programm legt eine neue Datenbank selbst an (Variante 2, noch nicht entschieden)
+- Idee: Anbindung an generative KI, zuerst als MCP-Server mit lesenden Werkzeugen (Abschnitt 10)
 
 ### Entscheidungen und Rahmen
 
