@@ -24,7 +24,7 @@ Unterstützte Dialekte: **MySQL**, **MariaDB**, **PostgreSQL**, **Microsoft SQL 
 | MySQL, MariaDB | PyMySQL |
 | PostgreSQL | psycopg |
 | SQL Server | pyodbc |
-| Passwörter | `keyring` (Windows-Anmeldeinformationsverwaltung) |
+| Passwörter | `keyring` (Windows-Anmeldeinformationsverwaltung; macOS-Schlüsselbund; Linux: Secret Service – GNOME Keyring/KWallet) |
 | Auto-Layout | networkx (Raster oder kraftbasiert) |
 | Icons | Eigene SVGs über `QSvgRenderer` (Diagramm: `resources/icons`, Symbolleiste: `resources/toolbar`, erzeugt mit `tools/make_toolbar_icons.py`) |
 | Drucken/PDF | `QPrinter`, `QPdfWriter`, Druckvorschau |
@@ -330,6 +330,11 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
       „Notiz verbinden“ (Notizen mit ihrer ersten Zeile, „bisher: …“ bei anderer Verbindung)
   - [ ] Vormerkung, vielleicht später: Notiz mit gedrückter Strg-Taste auf eine Tabelle
         ziehen, um sie zu verbinden
+- [x] Passwortspeicher plattformneutral (2026-11-30): Texte nennen den Speicher je
+      Betriebssystem (`credentials.store_name()`/`store_location()`); ohne Schlüsselbund
+      (z. B. Linux ohne Desktop) gibt `set_password()` False zurück → Hinweis, Einlesen läuft
+      weiter, Passwort wird beim nächsten Mal abgefragt. Kein Klartext-Ersatz (`keyrings.alt`).
+      Tests: `tests/test_credentials.py`. SQL-Server-Windows-Anmeldung unter Linux nicht geprüft
 - [ ] Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile): Name in allen Verweisen
       nachziehen (Tabellenverweise, FKs, Positionen, Farben, Rahmen, Teildiagramme,
       Notiz-Verbindungen, Linien-Überschreibungen). Dialektwechsel bewusst nicht

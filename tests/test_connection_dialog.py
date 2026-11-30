@@ -4,6 +4,7 @@ import copy
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox
 
 from erd_editor.adapters.base import AdapterError, SchemaAdapter
 from erd_editor.model import ConnectionProfile, Database, Dialect, Schema, Table, TableRef
@@ -41,7 +42,7 @@ def fake(test_schema, monkeypatch):
     FakeAdapter.opened = []
     # kein Zugriff auf den echten Tresor
     monkeypatch.setattr("erd_editor.persistence.credentials.get_password", lambda p: None)
-    monkeypatch.setattr("erd_editor.persistence.credentials.set_password", lambda p, pw: None)
+    monkeypatch.setattr("erd_editor.persistence.credentials.set_password", lambda p, pw: True)
     return FakeAdapter
 
 
@@ -232,8 +233,17 @@ class TestMainWindowReading:
 
     def test_save_password_only_when_wanted(self, window, monkeypatch):
         saved = []
-        monkeypatch.setattr("erd_editor.persistence.credentials.set_password", lambda p, pw: saved.append(pw))
+        monkeypatch.setattr("erd_editor.persistence.credentials.set_password", lambda p, pw: saved.append(pw) or True)
         window.read_databases(self.PROFILE, ["shop"], "geheim", False)
         assert saved == []
         window.read_databases(self.PROFILE, ["shop"], "geheim", True)
         assert saved == ["geheim"]
+
+    def test_save_password_without_keyring_warns_and_continues(self, window, monkeypatch):
+        """Linux ohne Schlüsselbund: Einlesen klappt trotzdem, Hinweis statt Absturz."""
+        warnings = []
+        monkeypatch.setattr("erd_editor.persistence.credentials.set_password", lambda p, pw: False)
+        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warnings.append(a[2]))
+        databases = window.read_databases(self.PROFILE, ["shop"], "geheim", True)
+        assert [db.name for db in databases] == ["shop"]
+        assert len(warnings) == 1 and "nicht gespeichert" in warnings[0]

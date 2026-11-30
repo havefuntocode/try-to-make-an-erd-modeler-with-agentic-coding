@@ -513,11 +513,16 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
             return None
         if save_password is None and newly_entered:
             answer = QMessageBox.question(
-                self, "Passwort speichern?", "Passwort in der Windows-Anmeldeinformationsverwaltung speichern?"
+                self, "Passwort speichern?", f"Passwort {credentials.store_location()} speichern?"
             )
             save_password = answer == QMessageBox.StandardButton.Yes
-        if save_password:
-            credentials.set_password(profile, password)
+        if save_password and not credentials.set_password(profile, password):
+            QMessageBox.warning(
+                self,
+                "Passwort nicht gespeichert",
+                f"Das Passwort konnte nicht gespeichert werden ({credentials.store_name()} "
+                "nicht verfügbar). Es wird bei der nächsten Verbindung erneut abgefragt.",
+            )
         return databases
 
     def open_connection_dialog(self) -> None:

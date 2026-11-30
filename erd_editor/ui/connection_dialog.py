@@ -109,7 +109,7 @@ class ConnectionDialog(QDialog):
         self.dialect.currentIndexChanged.connect(self._dialect_changed)
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        self.save_password = QCheckBox("Passwort in der Windows-Anmeldeinformationsverwaltung speichern")
+        self.save_password = QCheckBox(f"Passwort {credentials.store_location()} speichern")
         self.save_password.setChecked(True)
         self.windows_auth = QCheckBox("Windows-Anmeldung (ohne Benutzer und Passwort)")
         self.windows_auth.setChecked(True)
