@@ -352,6 +352,37 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
     das Modell ab; zuerst nur lesende Werkzeuge (`list_tables`, `describe_table`,
     `find_relations`), später evtl. Modelltabellen anlegen
   - Weg B: Assistent-Fenster im Editor, LLM über Claude-API oder lokal über Ollama
+    – Michael findet Weg B inzwischen spannender (2026-12-01, noch nicht entschieden).
+    Geplant, falls umgesetzt (eigener Branch, `main` bleibt unberührt):
+    - **Oberfläche:** Chatfenster rechts als `QDockWidget`, ein-/ausblendbar per Button in
+      der Symbolleiste (wie die Seitenleiste in VS Code); links bleibt das Diagramm
+    - **Ablauf („Zauberhand“):** Nutzer beschreibt das Vorhaben („Immobilienverwaltung mit
+      Objekten, Mietern und Mietzahlungen“) → „Erstelle mir daraus ein ER-Diagramm“ →
+      Claude ruft Werkzeuge auf: erst Tabellen (Boxen erscheinen nacheinander), dann
+      Beziehungen, zum Schluss Auto-Layout (Diagramm wird entzerrt)
+    - **Werkzeuge** (anbieterneutral, nur Modell-Datenbanken): `create_table(name, columns)`,
+      `create_relationship(child, parent, kind)`, `auto_layout()`; ein KI-Durchgang = ein
+      Undo-Schritt
+    - **Anbieter-Adapter** wie bei den Dialekten: `ki/base.py` (neutral), `ki/claude.py`
+      zuerst, später z. B. `ki/ollama.py` – mildert die Herstellerabhängigkeit
+    - **Technik:** Claude-Messages-API mit Tool Use, Schleife im Editor selbst (Werkzeuge
+      ändern das Modell im laufenden Programm); Aufruf im Hintergrund-Thread, Antwort per
+      Streaming; Modell standardmäßig `claude-opus-5-5`
+    - **Einstellungen:** Menü „Einstellungen → KI-Assistent“: API-Schlüssel (im `keyring`,
+      wie die DB-Passwörter), Modellwahl; ohne Schlüssel bleibt der Editor wie bisher
+    - **API-Zugang und Kosten:** Konto auf platform.claude.com (getrennt vom Claude-Abo),
+      Zahlungsdaten, Prepaid-Guthaben in US-Dollar, API-Schlüssel erzeugen. Begrenzung:
+      Guthaben z. B. 10 $ **ohne automatische Nachladung** – mehr kann nicht verbraucht
+      werden; zusätzlich Ausgabenlimits in der Konsole. Grobe Schätzung: ein Diagramm wie die
+      Immobilienverwaltung kostet wenige Cent bis ca. 20 Cent
+    - **Schritte:** (1) Branch + leeres Chatfenster, Button, Menü (2) Einstellungsdialog mit
+      Schlüssel im `keyring` (3) einfacher Chat mit Streaming (4) Werkzeuge: Tabellen und
+      Beziehungen, Boxen erscheinen nacheinander (5) Auto-Layout am Schluss, ein Undo-Schritt
+      (6) Tests mit simuliertem Claude (keine API-Kosten)
+  - Vergleich: MCP-Server (Weg A) verursacht keine Zusatzkosten (läuft über das Claude-Abo,
+    keine Zahlungsdaten bei der API) und ist weniger Aufwand, der Chat liegt dann aber in
+    Claude Desktop statt im Editor. Der „Zauberhand“-Effekt ist bei beiden gleich, die
+    Werkzeuge wären dieselben – Weg A ließe sich später zusätzlich anbieten
   - Regeln: KI sieht nur das Modell im Editor, **nie** eine Datenbankverbindung (Abschnitt 13);
     schreiben höchstens in Modell-Datenbanken, eingelesene bleiben schreibgeschützt;
     Vorschläge statt Automatik, alles über Undo/Redo; Funktion optional, weil das Schema bei
@@ -482,7 +513,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
 - Klären: Box ohne DB-Rahmen, nicht bearbeitbar (Weg unbekannt)
 - UNIQUE-Häkchen direkt an der Spalte im Tabelleneditor, gefilterte eindeutige Indexe
 - Programm legt eine neue Datenbank selbst an (Variante 2, noch nicht entschieden)
-- Idee: Anbindung an generative KI, zuerst als MCP-Server mit lesenden Werkzeugen (Abschnitt 10)
+- Idee: Anbindung an generative KI (Abschnitt 10) – entweder Chatfenster im Editor über die
+  Claude-API (eigener Branch, Michael tendiert dazu) oder MCP-Server; noch nicht entschieden
 
 ### Entscheidungen und Rahmen
 
