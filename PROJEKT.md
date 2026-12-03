@@ -399,6 +399,11 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
     in den Branch `repository` übernehmen
   - **Später, größer:** Startseite wie in VS Code mit Neu, Öffnen, Datenbank einlesen, Aus
     Repository öffnen und der Liste „Zuletzt geöffnet“
+  - Michael (2026-12-03): leeres Fenster zum Start gefällt ihm. Im leeren Fenster direkt
+    anklickbar: die zuletzt geöffneten lokalen Diagramme (`.erd.json`) **und** die
+    Repository-Diagramme (z. B. zuletzt geöffnete oder eigene; Liste nur, wenn eine
+    Repository-Verbindung eingerichtet ist – ohne Passwort im keyring nicht automatisch
+    verbinden)
   - Zur Klarstellung (bleibt so): Datei → Neu fragt Name, **Dialekt** und Schema der ersten
     Modell-Datenbank ab. Das ist keine Verbindung – der Dialekt bestimmt nur Datentypen im
     Tabelleneditor und den SQL-Export; das Diagramm bleibt lokal. Das Repository ist
