@@ -43,6 +43,7 @@ from erd_editor.ui import recent
 from erd_editor.ui.toolbar import ToolbarMixin
 from erd_editor.ui.subdiagram_tabs import MAIN_VIEW_TITLE, SubdiagramTabsMixin
 from erd_editor.ui.connection_dialog import ConnectionDialog, default_adapter_factory, needs_password
+from erd_editor.ui.repository_dialog import RepositoryDialog, load_repository_profile
 from erd_editor.persistence.document import (
     FILE_SUFFIX,
     DiagramDocument,
@@ -271,6 +272,9 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
             action.toggled.connect(lambda checked, f=field: self.update_display_options(**{f: checked}))
             view_menu.addAction(action)
             self.option_actions[field] = action
+
+        settings_menu = self.menuBar().addMenu("E&instellungen")
+        settings_menu.addAction(self._named("repository_settings", self._action("&Repository-Verbindung …", self.repository_settings_dialog)))
         self._sync_display_menu()
 
     # ------------------------------------------------------------------ Darstellungsoptionen
@@ -543,6 +547,16 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
         read = self.read_databases(choice.profile, choice.databases, choice.password, choice.save_password)
         if read is not None:
             self.add_databases(choice.profile, read, choice.add_to_diagram)
+
+    def repository_settings_dialog(self) -> None:
+        """Einstellungen → Repository-Verbindung …"""
+        dialog = RepositoryDialog(load_repository_profile(), parent=self)
+        if dialog.exec() != RepositoryDialog.DialogCode.Accepted:
+            return
+        if dialog.removed:
+            self.statusBar().showMessage("Repository-Verbindung entfernt", 5000)
+        else:
+            self.statusBar().showMessage(f"Repository: {dialog.profile().label}", 5000)
 
     def add_databases(self, profile: ConnectionProfile, databases: list[Database], add_to_diagram: bool) -> None:
         """Eingelesene Datenbanken anzeigen – neu oder zum Diagramm hinzu.

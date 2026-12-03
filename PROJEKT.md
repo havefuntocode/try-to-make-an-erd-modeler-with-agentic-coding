@@ -376,8 +376,11 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           `create_repository`, `Repository.open/list_diagrams/load/save_new/save/delete`),
           eigener keyring-Eintrag (`credentials.repository_account`); Tests
           `tests/test_repository.py`, live `tests/test_repository_live.py`
-    - [ ] Einstellungen → „Repository-Verbindung …“ (Dialog, Passwort im keyring, „Neues
-          Repository anlegen“)
+    - [x] Einstellungen → „Repository-Verbindung …“ (`ui/repository_dialog.py`): Server, Port,
+          Benutzer, Passwort (keyring), Datenbank; „Verbindung testen“ (Benutzer und Anzahl
+          Diagramme, bei fremder Datenbank Hinweis), „Neues Repository anlegen …“ (mit
+          Rückfrage, danach Hinweis auf `GRANT CONNECT`), „Verbindung entfernen“ (nur im
+          Programm, die Datenbank bleibt). Tests `tests/test_repository_dialog.py`
     - [ ] Datei → „Aus Repository öffnen …“, „Im Repository speichern …“; Nicht-Owner
           schreibgeschützt
 - [ ] Forward Engineering mit Typ-Mapping zwischen Dialekten
@@ -532,6 +535,10 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
   weil Superuser RLS umgehen. Bei fehlgeschlagenem Anlegen bleibt die leere Datenbank stehen
   (kein `DROP`). Live-Tests legen Rollen `erd_test_repo_anna`/`_ben` und die Datenbank
   `erd_test_repository` an und löschen sie wieder
+- Repository-Profil in QSettings (`repository/host|port|user|database`, Port 0 = Standard),
+  über `load_repository_profile()`/`save_repository_profile()` in `ui/repository_dialog.py`;
+  Passwort unter `credentials.repository_account()`. Ändert sich das Profil, wird der alte
+  Tresor-Eintrag entfernt
 
 ### Anwendungssymbol und späterer Build
 
@@ -568,7 +575,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   Claude-API (eigener Branch, Michael tendiert dazu) oder MCP-Server; noch nicht entschieden
 - Zentraler Diagrammspeicher in PostgreSQL (Abschnitt 10): Rahmen entschieden (Ablage als
   JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt);
-  auf Branch `repository` ist der Datenbankzugriff fertig, Dialog und Menü fehlen noch
+  auf Branch `repository` sind Datenbankzugriff und Verbindungsdialog fertig, die
+  Datei-Menüpunkte fehlen noch
 
 ### Entscheidungen und Rahmen
 
