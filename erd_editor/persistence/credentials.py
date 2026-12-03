@@ -61,3 +61,35 @@ def delete_password(profile: ConnectionProfile) -> None:
         keyring.delete_password(SERVICE, account(profile))
     except PasswordDeleteError:
         pass
+
+
+# ---------------------------------------------------------------------- Repository
+# Eigener Eintrag, auch wenn Server und Benutzer mit einem Einlese-Profil übereinstimmen
+
+
+def repository_account(profile) -> str:
+    """Kontoname für das Repository, z. B. `repository:postgresql://anna@db:5432/erd_repository`."""
+    port = f":{profile.port}" if profile.port else ""
+    return f"repository:postgresql://{profile.user}@{profile.host}{port}/{profile.database}"
+
+
+def get_repository_password(profile) -> str | None:
+    try:
+        return keyring.get_password(SERVICE, repository_account(profile))
+    except KeyringError:
+        return None
+
+
+def set_repository_password(profile, password: str) -> bool:
+    try:
+        keyring.set_password(SERVICE, repository_account(profile), password)
+    except KeyringError:
+        return False
+    return True
+
+
+def delete_repository_password(profile) -> None:
+    try:
+        keyring.delete_password(SERVICE, repository_account(profile))
+    except (PasswordDeleteError, KeyringError):
+        pass

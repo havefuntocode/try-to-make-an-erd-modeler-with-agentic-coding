@@ -366,8 +366,20 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
     nur in die eigene Repository-Datenbank. Anlegen nur, wenn der Name auf dem Server frei
     ist; geschrieben wird nur, wenn `erd_repository_info` mit passender Kennung vorhanden
     ist – eine fremde Datenbank lässt sich so nicht versehentlich als Repository angeben
-  - Offen: Owner übertragen (z. B. wenn jemand das Team verlässt)? Wer darf lesen
-    (alle Rollen mit Zugriff auf die Datenbank oder Freigabe je Diagramm)?
+  - **Lesen** (entschieden): alle Rollen, die sich mit der Repository-Datenbank verbinden
+    dürfen. Beim Anlegen wird `CONNECT` für `PUBLIC` entzogen; der Admin gibt frei mit
+    `GRANT CONNECT ON DATABASE erd_repository TO …` – keine eigene Freigabe-Verwaltung
+  - **Owner übertragen** (entschieden): vorerst nicht im Programm; Nicht-Owner speichern
+    eine eigene Kopie, der Admin kann den Owner per SQL ändern
+  - Umsetzung auf Branch `repository`:
+    - [x] Schema und Anlegen der Repository-Datenbank, Zugriff (`persistence/repository.py`:
+          `create_repository`, `Repository.open/list_diagrams/load/save_new/save/delete`),
+          eigener keyring-Eintrag (`credentials.repository_account`); Tests
+          `tests/test_repository.py`, live `tests/test_repository_live.py`
+    - [ ] Einstellungen → „Repository-Verbindung …“ (Dialog, Passwort im keyring, „Neues
+          Repository anlegen“)
+    - [ ] Datei → „Aus Repository öffnen …“, „Im Repository speichern …“; Nicht-Owner
+          schreibgeschützt
 - [ ] Forward Engineering mit Typ-Mapping zwischen Dialekten
 - [ ] Mehrseitiger Druck (Poster) für große Diagramme
 - [ ] n:m-Zwischentabellen optional als eine Linie
@@ -512,6 +524,15 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
 - Datei → Neu öffnet `DatabaseDialog` mit Titel „Neues Diagramm“; Abbrechen ändert nichts.
   Ohne Modell-Datenbank führen Neue Tabelle/View/Beziehung über `offer_new_database()`
 
+- Repository (`persistence/repository.py`): Schema in `SCHEMA_STATEMENTS` (ohne `DROP`/
+  `IF NOT EXISTS`, geprüft in `tests/test_repository.py`). Tabelle `diagram` mit RLS
+  (`FORCE`, Policies `owner = current_user` für INSERT/UPDATE/DELETE), Trigger führt
+  `version` und `changed_at`. `Repository.open` prüft `erd_repository_info` (Kennung,
+  Schemaversion) – ohne Kennung kein Zugriff. `save()` prüft Owner zusätzlich im Programm,
+  weil Superuser RLS umgehen. Bei fehlgeschlagenem Anlegen bleibt die leere Datenbank stehen
+  (kein `DROP`). Live-Tests legen Rollen `erd_test_repo_anna`/`_ben` und die Datenbank
+  `erd_test_repository` an und löschen sie wieder
+
 ### Anwendungssymbol und späterer Build
 
 - Symbol: `erd_editor/resources/app.ico` (7 Größen ab 16×16), gesetzt per `app.setWindowIcon()` in `main.py`
@@ -546,8 +567,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
 - Idee: Anbindung an generative KI (Abschnitt 10) – entweder Chatfenster im Editor über die
   Claude-API (eigener Branch, Michael tendiert dazu) oder MCP-Server; noch nicht entschieden
 - Zentraler Diagrammspeicher in PostgreSQL (Abschnitt 10): Rahmen entschieden (Ablage als
-  JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt),
-  Umsetzung noch nicht begonnen
+  JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt);
+  auf Branch `repository` ist der Datenbankzugriff fertig, Dialog und Menü fehlen noch
 
 ### Entscheidungen und Rahmen
 
@@ -560,7 +581,7 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   `SELECT`-Abfragen der Adapter). Schreiben kommt höchstens für ein neu modelliertes Modell
   in eine **neu angelegte** Datenbank in Frage. Das gilt auch für erzeugte SQL-Skripte:
   kein `DROP`, Abbruch bei vorhandener Datenbank (Abschnitt 9)
-  - Einzige Ausnahme (entschieden 2026-12-03, noch nicht umgesetzt): der zentrale
+  - Einzige Ausnahme (entschieden 2026-12-03, Branch `repository`): der zentrale
     Diagrammspeicher (Abschnitt 10). Das Programm schreibt dann **nur** in seine eigene
     PostgreSQL-Repository-Datenbank, erkennbar an `erd_repository_info`, über ein eigenes,
     von den Einlese-Profilen getrenntes Verbindungsprofil – nie in eingelesene Datenbanken
