@@ -588,6 +588,81 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   auf Branch `repository` umgesetzt (Datenbankzugriff, Verbindungsdialog, Datei-Menüpunkte),
   733 Tests grün; nach dem Ausprobieren nach `main` übernehmen
 
+### Repository ausprobieren (Stand 2026-12-03, Branch `repository`)
+
+Noch ausführlich zu testen, bevor der Branch nach `main` kommt. Die Menüpunkte sind bisher
+nur mit einem Ersatz-Repository im Speicher getestet (prüft Owner, Versionen und Namen wie
+das echte); gegen den echten Server laufen bisher nur die Tests der Datenbankseite
+(`tests/test_repository_live.py`).
+
+**Vorhanden auf dem lokalen PostgreSQL:** Datenbank `erd_repository` (Owner `postgres`) mit
+dem Diagramm „Testshop (Beispiel)“ (eingelesenes `erd_test_shop`, 14 Tabellen und Views,
+Version 1). Angelegt mit einem Demo-Skript; das leere Layout ordnet der Editor beim Öffnen
+selbst an.
+
+**Einstellungen → Repository-Verbindung …** (eigenes Menü rechts neben „Ansicht“)
+- Felder Server, Port, Benutzer, Passwort, Datenbank; vorbelegt `localhost`, `5432`,
+  `postgres`, `erd_repository`
+- „Verbindung testen“: beim Demo-Repository „Verbunden als postgres – 1 Diagramm(e) im
+  Repository“; bei einer fremden Datenbank der Hinweis, dass sie kein Repository ist
+- „Neues Repository anlegen …“: fragt erst nach, bricht ab, wenn es die Datenbank schon
+  gibt, danach Hinweis auf `GRANT CONNECT`
+- „Übernehmen“ speichert das Profil in den Programmeinstellungen und das Passwort im
+  keyring (eigener Eintrag); ohne Häkchen wird ein gespeichertes Passwort entfernt
+- „Verbindung entfernen“ (erst sichtbar, wenn ein Profil eingerichtet ist) löscht nur Profil
+  und Passwort im Programm, die Datenbank bleibt unverändert
+
+**Datei-Menü**
+- **Aus Repository öffnen …:** Liste mit Name, Owner, Änderungsdatum und Version. Fremde
+  Diagramme sind grau und mit „(nur lesen)“ markiert; „Nur meine Diagramme“ blendet sie
+  aus; Doppelklick öffnet
+- **Im Repository speichern:** überschreibt das geöffnete eigene Diagramm. Bei fremden
+  Diagrammen ausgegraut, im Titel steht „schreibgeschützt“
+- **Im Repository speichern unter …:** speichert unter einem Namen als eigenes Diagramm,
+  auch als Kopie eines fremden. Gibt es schon ein eigenes mit diesem Namen, fragt der Editor,
+  ob er es überschreiben soll
+
+**Weiteres Verhalten**
+- Strg+S richtet sich nach der Herkunft: eigenes Diagramm → zurück ins Repository; fremdes →
+  Frage nach einem Namen für die eigene Kopie
+- Versionskonflikt (jemand hat inzwischen gespeichert): Hinweis, nichts wird überschrieben
+- Ohne eingerichtete Verbindung bietet der Editor an, sie gleich einzurichten
+- Speichern als Datei bindet das Diagramm ab dann an die Datei, nicht mehr ans Repository
+- Ist kein Passwort im keyring, wird es bei jedem Zugriff abgefragt
+
+**Erster Test**
+1. Branch prüfen (`git branch --show-current` → `repository`), Editor starten:
+   `.venv\Scripts\python -m erd_editor.main`
+2. Einstellungen → Repository-Verbindung …, Passwort eintragen, „Verbindung testen“,
+   „Übernehmen“
+3. Datei → „Aus Repository öffnen …“ → „Testshop (Beispiel)“
+4. Ein paar Boxen verschieben, Strg+S
+5. Erneut aus dem Repository öffnen: das Layout ist erhalten; in pgAdmin steht in `diagram`
+   die Version 2
+
+**Ausführlich testen (Vorschläge)**
+- [ ] Neues Diagramm (Datei → Neu), Tabellen anlegen, „Im Repository speichern unter …“,
+      wieder öffnen: Tabellen, Teildiagramme, Notizen, Farben und Darstellung vollständig
+- [ ] Gleichen Namen noch einmal speichern → Rückfrage; „Nein“ ändert nichts, „Ja“ erhöht
+      die Version
+- [ ] Zweiter Benutzer: in pgAdmin eine Rolle anlegen (`CREATE ROLE kollegin LOGIN PASSWORD
+      '…'`, `GRANT CONNECT ON DATABASE erd_repository TO kollegin`), im Dialog als diese
+      Rolle verbinden. Diagramme von `postgres` erscheinen grau, öffnen sich schreibgeschützt,
+      „Im Repository speichern“ ist ausgegraut, Strg+S legt eine eigene Kopie an
+- [ ] Ohne `GRANT CONNECT`: Verbindung wird abgelehnt
+- [ ] Konflikt: dasselbe Diagramm in zwei Editor-Fenstern öffnen, in beiden ändern, erst im
+      einen, dann im anderen speichern → zweites meldet „Inzwischen geändert“
+- [ ] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
+      „kein Repository“
+- [ ] „Neues Repository anlegen …“ mit dem Namen einer vorhandenen Datenbank → Abbruch,
+      nichts verändert; mit neuem Namen → neue Datenbank in pgAdmin sichtbar
+- [ ] Falsches Passwort, Server aus → verständliche Fehlermeldung, kein Absturz
+- [ ] Repository-Diagramm als Datei speichern → Titel zeigt danach den Dateinamen,
+      Strg+S schreibt in die Datei
+- [ ] Ungespeicherte Änderungen und dann „Aus Repository öffnen …“ → Rückfrage
+- [ ] Drucken/PDF-Export eines Repository-Diagramms: Fußzeile und Dateivorschlag tragen den
+      Namen aus dem Repository
+
 ### Entscheidungen und Rahmen
 
 - Endgültiger Projektname
