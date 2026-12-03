@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -22,6 +24,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -30,6 +34,7 @@ from erd_editor.persistence import credentials
 from erd_editor.persistence.repository import (
     DEFAULT_DATABASE,
     DEFAULT_PORT,
+    DiagramInfo,
     NotARepositoryError,
     Repository,
     RepositoryError,
@@ -250,3 +255,75 @@ class RepositoryDialog(QDialog):
         clear_repository_profile()
         self.removed = True
         super().accept()
+
+
+# ---------------------------------------------------------------------- Öffnen
+
+
+class RepositoryOpenDialog(QDialog):
+    """Diagramme im Repository auflisten; fremde sind als „nur lesen“ gekennzeichnet."""
+
+    COLUMNS = ("Name", "Owner", "Geändert", "Version")
+
+    def __init__(self, diagrams: list[DiagramInfo], user: str, location: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Aus Repository öffnen")
+        self.resize(620, 400)
+        self._user = user
+
+        info = QLabel(f"Repository {location} – angemeldet als <b>{user}</b>. "
+                      "Diagramme anderer Benutzer öffnen sich schreibgeschützt.")
+        info.setWordWrap(True)
+        self.only_mine = QCheckBox("Nur meine Diagramme")
+        self.only_mine.toggled.connect(self._filter)
+
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(self.COLUMNS)
+        self.tree.setRootIsDecorated(False)
+        self.tree.setSortingEnabled(True)
+        self.tree.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        for d in diagrams:
+            changed = d.changed_at.astimezone().strftime("%d.%m.%Y %H:%M")
+            owner = d.owner if d.editable_by(user) else f"{d.owner} (nur lesen)"
+            item = QTreeWidgetItem([d.name, owner, changed, str(d.version)])
+            item.setData(0, Qt.ItemDataRole.UserRole, d)
+            if not d.editable_by(user):
+                for column in range(len(self.COLUMNS)):
+                    item.setForeground(column, QColor("#667085"))
+            self.tree.addTopLevelItem(item)
+        for column in range(len(self.COLUMNS)):
+            self.tree.resizeColumnToContents(column)
+        self.tree.itemSelectionChanged.connect(self._update_ok)
+        self.tree.itemDoubleClicked.connect(lambda *_: self.accept() if self.selected() else None)
+
+        self.empty = QLabel("Das Repository enthält noch keine Diagramme.")
+        self.empty.setVisible(not diagrams)
+
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Open | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Open).setText("Öffnen")
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(info)
+        layout.addWidget(self.only_mine)
+        layout.addWidget(self.tree, 1)
+        layout.addWidget(self.empty)
+        layout.addWidget(self.buttons)
+        if diagrams:
+            self.tree.setCurrentItem(self.tree.topLevelItem(0))
+        self._update_ok()
+
+    def _filter(self, only_mine: bool) -> None:
+        for i in range(self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(i)
+            item.setHidden(only_mine and not item.data(0, Qt.ItemDataRole.UserRole).editable_by(self._user))
+        self._update_ok()
+
+    def selected(self) -> DiagramInfo | None:
+        items = [i for i in self.tree.selectedItems() if not i.isHidden()]
+        return items[0].data(0, Qt.ItemDataRole.UserRole) if items else None
+
+    def _update_ok(self, *_args) -> None:
+        self.buttons.button(QDialogButtonBox.StandardButton.Open).setEnabled(self.selected() is not None)

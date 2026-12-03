@@ -43,6 +43,7 @@ from erd_editor.ui import recent
 from erd_editor.ui.toolbar import ToolbarMixin
 from erd_editor.ui.subdiagram_tabs import MAIN_VIEW_TITLE, SubdiagramTabsMixin
 from erd_editor.ui.connection_dialog import ConnectionDialog, default_adapter_factory, needs_password
+from erd_editor.ui.repository import RepositoryMixin
 from erd_editor.ui.repository_dialog import RepositoryDialog, load_repository_profile
 from erd_editor.persistence.document import (
     FILE_SUFFIX,
@@ -99,7 +100,7 @@ def describe_changes(old: Diagram, new: Diagram) -> str:
     return f"Neu eingelesen – {added} neu, {removed} entfernt"
 
 
-class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, QMainWindow):
+class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, SubdiagramTabsMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.resize(1200, 800)
@@ -156,6 +157,10 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
         self._fill_recent_menu()
         file_menu.addAction(self._named("save", self._action("&Speichern", self.save, QKeySequence.StandardKey.Save)))
         file_menu.addAction(self._action("Speichern &unter …", self.save_as, QKeySequence("Ctrl+Shift+S")))
+        file_menu.addSeparator()
+        file_menu.addAction(self._named("open_repository", self._action("Aus &Repository öffnen …", self.open_from_repository)))
+        file_menu.addAction(self._named("save_repository", self._action("Im Repository speic&hern", self.save_to_repository)))
+        file_menu.addAction(self._named("save_repository_as", self._action("Im Repository speichern unter …", self.save_to_repository_as)))
         file_menu.addSeparator()
         self.reload_action = self._named("reload", self._action("&Neu einlesen", self.reload, QKeySequence("F5")))
         file_menu.addAction(self.reload_action)
@@ -327,9 +332,15 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
         for factor, action in self.scale_actions.items():
             action.setChecked(abs(factor - current) < 1e-9)
 
+    def _document_name(self) -> str | None:
+        """Dateiname oder Name im Repository; None bei einem ungespeicherten Diagramm."""
+        if self.path:
+            return self.path.name
+        return self.repo_source.info.name if self.repo_source else None
+
     def _update_title(self) -> None:
-        name = self.path.name if self.path else "Unbenannt"
-        self.setWindowTitle(f"{name}[*] – {APP_NAME}")
+        name = self.repo_source.title if self.repo_source and not self.path else self._document_name()
+        self.setWindowTitle(f"{name or 'Unbenannt'}[*] – {APP_NAME}")
 
     def _auto_layout(self) -> None:
         self.record_layout("Automatisch anordnen", self.scene.auto_layout)
@@ -436,6 +447,7 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
         self._sync_scale_menu()
         self._sync_display_menu()
         self._sync_notation_menu()
+        self._sync_repository_actions()
         self._sync_toolbar()
 
     def set_notation(self, key: str) -> None:
@@ -452,7 +464,7 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
 
         Ein noch nie gespeichertes Diagramm mit Inhalt gilt immer als geändert.
         """
-        never_saved = self.path is None and bool(self.scene.entities)
+        never_saved = self.path is None and self.repo_source is None and bool(self.scene.entities)
         self.setWindowModified(not clean or never_saved)
 
     # ------------------------------------------------------------------ Anzeigen
@@ -460,6 +472,8 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
     def show_document(self, document: DiagramDocument, use_layout: bool) -> None:
         self.undo_stack.clear()  # neues Dokument: nichts mehr rückgängig zu machen
         self.document = document
+        self.repo_source = None  # Herkunft aus dem Repository setzt open_from_repository danach
+        self._sync_repository_actions()
         if not use_layout:  # neu eingelesen: automatisch anordnen, Größe und Optionen der Sitzung behalten
             document.layout = Layout(scale=self.scene.display_scale, display=self.scene.display_options,
                                      notation=self.scene.notation.key)
@@ -670,6 +684,9 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
         return True
 
     def save(self) -> bool:
+        if self.path is None and self.repo_source is not None:
+            # eigenes Diagramm zurückschreiben, fremdes als eigene Kopie speichern
+            return self.save_to_repository() if self.repo_source.editable else self.save_to_repository_as()
         if self.path is None:
             return self.save_as()
         return self._write(self.path)
@@ -690,6 +707,8 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
             return False
         self._remember_diagram(path)
         self.path = path
+        self.repo_source = None  # ab jetzt an die Datei gebunden
+        self._sync_repository_actions()
         self._update_title()
         self.undo_stack.setClean()
         self.setWindowModified(False)
@@ -699,7 +718,7 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
     # ------------------------------------------------------------------ Drucken und Export
 
     def footer_text(self) -> str:
-        name = self.path.name if self.path else "Unbenanntes Diagramm"
+        name = self._document_name() or "Unbenanntes Diagramm"
         view = f" · {self.current_view}" if self.current_view else ""
         return f"{name}{view} · {QDate.currentDate().toString('dd.MM.yyyy')}"
 
@@ -711,7 +730,7 @@ class MainWindow(ModelingMixin, NotesMixin, ToolbarMixin, SubdiagramTabsMixin, Q
 
     def _export_path(self, suffix: str) -> Path:
         """Vorschlag: Name der Diagrammdatei mit neuer Endung, im zuletzt benutzten Export-Ordner."""
-        stem = self.path.name.removesuffix(FILE_SUFFIX) if self.path else "diagramm"
+        stem = (self._document_name() or "diagramm").removesuffix(FILE_SUFFIX)
         folder = recent.last_dir(recent.EXPORT) or self._dialog_dir()
         return folder / f"{stem}{suffix}"
 

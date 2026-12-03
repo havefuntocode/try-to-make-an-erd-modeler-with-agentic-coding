@@ -381,8 +381,13 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           Diagramme, bei fremder Datenbank Hinweis), „Neues Repository anlegen …“ (mit
           Rückfrage, danach Hinweis auf `GRANT CONNECT`), „Verbindung entfernen“ (nur im
           Programm, die Datenbank bleibt). Tests `tests/test_repository_dialog.py`
-    - [ ] Datei → „Aus Repository öffnen …“, „Im Repository speichern …“; Nicht-Owner
-          schreibgeschützt
+    - [x] Datei → „Aus Repository öffnen …“ (Liste mit Name, Owner, geändert, Version;
+          fremde als „nur lesen“, Filter „Nur meine“), „Im Repository speichern“ (überschreibt,
+          bei fremden Diagrammen ausgegraut), „Im Repository speichern unter …“ (eigenes
+          Diagramm bzw. Kopie; gleicher eigener Name → Rückfrage zum Überschreiben).
+          Strg+S schreibt ein Repository-Diagramm zurück, ein fremdes speichert es als Kopie.
+          Versionskonflikt → Hinweis, nichts wird überschrieben. Ohne eingerichtete Verbindung
+          wird angeboten, sie einzurichten. Tests `tests/test_repository_ui.py`
 - [ ] Forward Engineering mit Typ-Mapping zwischen Dialekten
 - [ ] Mehrseitiger Druck (Poster) für große Diagramme
 - [ ] n:m-Zwischentabellen optional als eine Linie
@@ -539,6 +544,11 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
   über `load_repository_profile()`/`save_repository_profile()` in `ui/repository_dialog.py`;
   Passwort unter `credentials.repository_account()`. Ändert sich das Profil, wird der alte
   Tresor-Eintrag entfernt
+- Repository im Hauptfenster (`ui/repository.py`, `RepositoryMixin`): `repo_source`
+  (`RepositorySource`: Profil, `DiagramInfo`, angemeldeter Benutzer) merkt die Herkunft;
+  `show_document()` und Speichern als Datei setzen sie zurück. Jede Aktion öffnet über
+  `repository_opener` (in Tests ersetzt) eine eigene Verbindung. Titel/Fußzeile/Exportname
+  über `_document_name()`. Tests müssen `QInputDialog.getText` ersetzen (Name, Passwort)
 
 ### Anwendungssymbol und späterer Build
 
@@ -575,8 +585,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   Claude-API (eigener Branch, Michael tendiert dazu) oder MCP-Server; noch nicht entschieden
 - Zentraler Diagrammspeicher in PostgreSQL (Abschnitt 10): Rahmen entschieden (Ablage als
   JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt);
-  auf Branch `repository` sind Datenbankzugriff und Verbindungsdialog fertig, die
-  Datei-Menüpunkte fehlen noch
+  auf Branch `repository` umgesetzt (Datenbankzugriff, Verbindungsdialog, Datei-Menüpunkte),
+  733 Tests grün; nach dem Ausprobieren nach `main` übernehmen
 
 ### Entscheidungen und Rahmen
 
