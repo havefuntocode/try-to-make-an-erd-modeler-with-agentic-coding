@@ -388,6 +388,22 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           Strg+S schreibt ein Repository-Diagramm zurück, ein fremdes speichert es als Kopie.
           Versionskonflikt → Hinweis, nichts wird überschrieben. Ohne eingerichtete Verbindung
           wird angeboten, sie einzurichten. Tests `tests/test_repository_ui.py`
+- [ ] Programmstart ohne automatischen Einlese-Dialog (Idee 2026-12-03, noch nicht umgesetzt):
+      Heute öffnet der Start ohne Argumente sofort „Datenbank einlesen“ (`main.py`,
+      `QTimer.singleShot(0, window.open_connection_dialog)`) – ein Überbleibsel aus Version 1,
+      als Einlesen die einzige Funktion war. Seit Modellieren, Dateien und Repository stört
+      das: Wer nur lokal ein Diagramm anlegen und als JSON speichern will, landet zuerst in
+      einer Verbindungseinrichtung mit vier Dialekten.
+  - **Vorschlag (klein):** leeres Fenster beim Start, Statuszeile weist auf „Neu“, „Öffnen“
+    und „Datenbank einlesen“ hin. Unabhängig vom Repository – direkt auf `main` umsetzen und
+    in den Branch `repository` übernehmen
+  - **Später, größer:** Startseite wie in VS Code mit Neu, Öffnen, Datenbank einlesen, Aus
+    Repository öffnen und der Liste „Zuletzt geöffnet“
+  - Zur Klarstellung (bleibt so): Datei → Neu fragt Name, **Dialekt** und Schema der ersten
+    Modell-Datenbank ab. Das ist keine Verbindung – der Dialekt bestimmt nur Datentypen im
+    Tabelleneditor und den SQL-Export; das Diagramm bleibt lokal. Das Repository ist
+    optional und meldet sich nur über seine drei Menüpunkte; Strg+S speichert ein neues
+    Diagramm wie bisher als `.erd.json`
 - [ ] Forward Engineering mit Typ-Mapping zwischen Dialekten
 - [ ] Mehrseitiger Druck (Poster) für große Diagramme
 - [ ] n:m-Zwischentabellen optional als eine Linie
@@ -587,6 +603,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt);
   auf Branch `repository` umgesetzt (Datenbankzugriff, Verbindungsdialog, Datei-Menüpunkte),
   733 Tests grün; nach dem Ausprobieren nach `main` übernehmen
+- Programmstart ohne automatischen Einlese-Dialog (Abschnitt 10): leeres Fenster mit Hinweis
+  in der Statuszeile; später evtl. eine Startseite
 
 ### Repository ausprobieren (Stand 2026-12-03, Branch `repository`)
 
