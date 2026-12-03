@@ -340,6 +340,34 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
       Notiz-Verbindungen, Linien-Überschreibungen). Dialektwechsel bewusst nicht
 - [ ] Klären: Michael hatte eine Box ohne DB-Rahmen, die nicht bearbeitbar war
       (Weg unbekannt; laut Code bekommt jede Datenbank einen Rahmen)
+- [ ] Zentraler Diagrammspeicher in PostgreSQL („Repository“, Idee 2026-12-03, Rahmen
+      entschieden, Umsetzung noch nicht begonnen) – optional, JSON-Dateien bleiben daneben:
+  - **Ablage als Dokument (Variante A, entschieden):** keine Normalisierung des ER-Modells;
+    Schema und Layout als `jsonb` im vorhandenen JSON-Format (inkl. Teildiagramme, Notizen).
+    Tabellen etwa `erd_repository_info` (Kennung, Schemaversion), `diagram` (id, Name,
+    Owner, Versionszähler, geändert am, Inhalt). Verworfen: voll normalisierte Tabellen je
+    Entität/Spalte/Index (jede Modelländerung bräuchte eine Migration)
+  - **Nur PostgreSQL** als Repository-Dialekt (entschieden); eingelesen werden kann weiter
+    aus allen vier Dialekten
+  - **Ein Owner je Diagramm, kein schreibender Mehrbenutzerbetrieb (entschieden):** Owner =
+    PostgreSQL-Rolle, die das Diagramm angelegt hat (`current_user`). Nur der Owner ändert
+    oder löscht, alle anderen mit Zugriff auf das Repository lesen nur. Durchsetzung in der
+    Datenbank selbst (Row-Level Security oder Trigger), nicht nur im Programm; im Editor
+    öffnen Nicht-Owner das Diagramm schreibgeschützt („Im Repository speichern“ ausgegraut,
+    „Speichern unter“ als lokale Datei oder als eigenes Diagramm geht)
+  - **Keine Versionshistorie (entschieden):** Speichern überschreibt. Versionszähler nur als
+    Schutz, falls derselbe Owner an zwei Rechnern arbeitet (Zähler beim Speichern vergleichen,
+    bei Abweichung Hinweis statt stillem Überschreiben)
+  - **Menü:** Datei → „Aus Repository öffnen …“ (Liste mit Name, Owner, geändert am),
+    „Im Repository speichern …“; Einstellungen → „Repository-Verbindung …“
+  - **Passwort** über `keyring`, eigener Eintrag; Repository-Profil getrennt von den
+    Einlese-Profilen, damit ein Einlese-Profil nie zum Schreiben benutzt wird
+  - **Sicherheitsregel (Abschnitt 13):** einzige erlaubte Ausnahme vom „nie schreiben“ –
+    nur in die eigene Repository-Datenbank. Anlegen nur, wenn der Name auf dem Server frei
+    ist; geschrieben wird nur, wenn `erd_repository_info` mit passender Kennung vorhanden
+    ist – eine fremde Datenbank lässt sich so nicht versehentlich als Repository angeben
+  - Offen: Owner übertragen (z. B. wenn jemand das Team verlässt)? Wer darf lesen
+    (alle Rollen mit Zugriff auf die Datenbank oder Freigabe je Diagramm)?
 - [ ] Forward Engineering mit Typ-Mapping zwischen Dialekten
 - [ ] Mehrseitiger Druck (Poster) für große Diagramme
 - [ ] n:m-Zwischentabellen optional als eine Linie
@@ -501,12 +529,14 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
 
 ## 13. Offene Punkte
 
-### Stand 2026-11-24
+### Stand 2026-12-03
 
 Version 1–3 und die Punkte unter „Später“ bis auf die offenen sind fertig. Zuletzt dazugekommen:
 Default-Regeln im Tabelleneditor, CHECK-Constraints (Modell, Editor, Export, Einlesen aller vier
-Dialekte, Anzeige in der Box) und „Neues Diagramm beginnt mit einer Modell-Datenbank“.
-675 Tests, alle grün, auch live gegen MySQL 8.4, MariaDB 13, PostgreSQL und SQL Server.
+Dialekte, Anzeige in der Box), „Neues Diagramm beginnt mit einer Modell-Datenbank“, gemerkte
+Orte in Datei-Dialogen, „Notiz verbinden“ über Kontextmenüs und der plattformneutrale
+Passwortspeicher. 695 Tests (zuletzt alle grün, auch live gegen MySQL 8.4, MariaDB 13,
+PostgreSQL und SQL Server).
 
 Nächste Kandidaten (Abschnitt 10, „Später“):
 - Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile)
@@ -515,6 +545,9 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
 - Programm legt eine neue Datenbank selbst an (Variante 2, noch nicht entschieden)
 - Idee: Anbindung an generative KI (Abschnitt 10) – entweder Chatfenster im Editor über die
   Claude-API (eigener Branch, Michael tendiert dazu) oder MCP-Server; noch nicht entschieden
+- Zentraler Diagrammspeicher in PostgreSQL (Abschnitt 10): Rahmen entschieden (Ablage als
+  JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt),
+  Umsetzung noch nicht begonnen
 
 ### Entscheidungen und Rahmen
 
@@ -527,6 +560,10 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   `SELECT`-Abfragen der Adapter). Schreiben kommt höchstens für ein neu modelliertes Modell
   in eine **neu angelegte** Datenbank in Frage. Das gilt auch für erzeugte SQL-Skripte:
   kein `DROP`, Abbruch bei vorhandener Datenbank (Abschnitt 9)
+  - Einzige Ausnahme (entschieden 2026-12-03, noch nicht umgesetzt): der zentrale
+    Diagrammspeicher (Abschnitt 10). Das Programm schreibt dann **nur** in seine eigene
+    PostgreSQL-Repository-Datenbank, erkennbar an `erd_repository_info`, über ein eigenes,
+    von den Einlese-Profilen getrenntes Verbindungsprofil – nie in eingelesene Datenbanken
   - Für die Entwicklung: keine Option, keinen Schalter und keine Anweisung einbauen, die
     das umgeht (`DROP`, `IF NOT EXISTS` beim Anlegen, `ALTER` an vorhandenen Tabellen,
     Skript ohne `CREATE DATABASE`); `tests/test_ddl_safety.py` sichert das ab
