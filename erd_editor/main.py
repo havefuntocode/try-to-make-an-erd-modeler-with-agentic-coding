@@ -1,6 +1,6 @@
 """Einstiegspunkt des ER-Diagramm-Editors.
 
-Aufrufe (bis es einen Verbindungsdialog gibt):
+Ohne Argumente erscheint die Startseite. Weitere Aufrufe:
 
     python -m erd_editor.main --mysql root@localhost erd_test_shop erd_test_stammdaten
     python -m erd_editor.main mein_diagramm.erd.json
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QStackedWidget,
     QStyleFactory,
 )
 
@@ -43,7 +44,8 @@ from erd_editor.ui import recent
 from erd_editor.ui.toolbar import ToolbarMixin
 from erd_editor.ui.subdiagram_tabs import MAIN_VIEW_TITLE, SubdiagramTabsMixin
 from erd_editor.ui.connection_dialog import ConnectionDialog, default_adapter_factory, needs_password
-from erd_editor.ui.repository import RepositoryMixin
+from erd_editor.ui.repository import RepositoryMixin, repository_feature_enabled
+from erd_editor.ui.start_page import StartPage
 from erd_editor.ui.repository_dialog import RepositoryDialog, load_repository_profile
 from erd_editor.persistence.document import (
     FILE_SUFFIX,
@@ -126,6 +128,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         self._init_tabs()
         self._create_menus()
         self._create_toolbar()
+        self._init_start_page()
         self._sync_toolbar()
         self._update_title()
         self.statusBar().showMessage(USAGE_HINT)
@@ -157,6 +160,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         self._fill_recent_menu()
         file_menu.addAction(self._named("save", self._action("&Speichern", self.save, QKeySequence.StandardKey.Save)))
         file_menu.addAction(self._action("Speichern &unter …", self.save_as, QKeySequence("Ctrl+Shift+S")))
+        file_menu.addAction(self._named("close", self._action("Schl&ießen", self.close_document, QKeySequence.StandardKey.Close)))
         self.repository_separator = file_menu.addSeparator()
         file_menu.addAction(self._named("open_repository", self._action("Aus &Repository öffnen …", self.open_from_repository)))
         file_menu.addAction(self._named("save_repository", self._action("Im Repository speic&hern", self.save_to_repository)))
@@ -346,6 +350,50 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
     def _update_title(self) -> None:
         name = self.repo_source.title if self.repo_source and not self.path else self._document_name()
         self.setWindowTitle(f"{name or 'Unbenannt'}[*] – {APP_NAME}")
+        self._update_start_page()
+
+    # ------------------------------------------------------------------ Startseite
+
+    def _init_start_page(self) -> None:
+        """Startseite und Diagramm (Reiter + Ansicht) teilen sich den zentralen Bereich."""
+        diagram_page = self.takeCentralWidget()
+        self.start_page = StartPage(self.named_actions, self)
+        self.start_page.file_chosen.connect(self.open_recent)
+        self.start_page.repository_diagram_chosen.connect(self.open_recent_repository_diagram)
+        self.central_stack = QStackedWidget()
+        self.central_stack.addWidget(self.start_page)
+        self.central_stack.addWidget(diagram_page)
+        self.setCentralWidget(self.central_stack)
+        self._update_start_page()
+
+    def start_page_visible(self) -> bool:
+        """Kein Diagramm offen: keine Datenbank und weder Datei noch Repository dahinter."""
+        return not self.document.diagram.databases and self.path is None and self.repo_source is None
+
+    def _update_start_page(self) -> None:
+        if not hasattr(self, "central_stack"):
+            return  # während des Aufbaus
+        show = self.start_page_visible()
+        if show:
+            profile = load_repository_profile()
+            label = profile.label if profile else None
+            self.start_page.refresh(
+                recent.recent_files(), label,
+                recent.recent_repository_diagrams(label) if label else [],
+                repository_feature_enabled(),
+            )
+        self.central_stack.setCurrentIndex(0 if show else 1)
+
+    def close_document(self) -> bool:
+        """Datei → Schließen: zurück zur Startseite (bei Änderungen vorher nachfragen)."""
+        if not self._confirm_discard():
+            return False
+        self.path = None
+        self.show_document(DiagramDocument(), use_layout=False)
+        self._update_title()
+        self.setWindowModified(False)
+        self.statusBar().showMessage(USAGE_HINT)
+        return True
 
     def _auto_layout(self) -> None:
         self.record_layout("Automatisch anordnen", self.scene.auto_layout)
@@ -492,6 +540,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         if problems:
             msg += f" – {len(problems)} Hinweis(e), z. B.: {problems[0]}"
         self.statusBar().showMessage(msg)
+        self._update_start_page()
 
     def load_diagram(self, diagram: Diagram) -> None:
         """Diagramm ohne Datei anzeigen (automatisch angeordnet)."""
@@ -888,8 +937,7 @@ def main(argv: list[str] | None = None) -> int:
             window.load_mysql(args.mysql, args.items)
     elif args.items:
         window.open_file(args.items[0])
-    else:
-        QTimer.singleShot(0, window.open_connection_dialog)  # ohne Argumente gleich zum Einlesen
+    # ohne Argumente: Startseite (früher öffnete sich hier gleich „Datenbank einlesen“)
     return app.exec()
 
 

@@ -21,11 +21,13 @@ from erd_editor.persistence.document import FILE_SUFFIX, DocumentError
 from erd_editor.persistence.repository import (
     ConflictError,
     DiagramInfo,
+    DiagramNotFoundError,
     NameTakenError,
     Repository,
     RepositoryError,
     RepositoryProfile,
 )
+from erd_editor.ui import recent
 from erd_editor.ui.repository_dialog import RepositoryOpenDialog, load_repository_profile
 from erd_editor.ui.toolbar import app_settings
 
@@ -84,6 +86,8 @@ class RepositoryMixin:
         separator = getattr(self, "repository_separator", None)
         if separator is not None:
             separator.setVisible(enabled)
+        if hasattr(self, "_update_start_page"):
+            self._update_start_page()
 
     # ------------------------------------------------------------------ Zugang
 
@@ -138,15 +142,39 @@ class RepositoryMixin:
             dialog = RepositoryOpenDialog(diagrams, repo.user, profile.label, self)
             if dialog.exec() != QDialog.DialogCode.Accepted or dialog.selected() is None:
                 return False
-            try:
-                document, info = repo.load(dialog.selected().id)
-            except (RepositoryError, DocumentError) as exc:
-                QMessageBox.critical(self, "Öffnen fehlgeschlagen", str(exc))
-                return False
-            user = repo.user
+            return self._load_from_repository(repo, profile, dialog.selected().id)
+
+    def open_recent_repository_diagram(self, entry: recent.RecentDiagram) -> bool:
+        """Klick auf der Startseite: genau dieses Diagramm laden (erst jetzt wird verbunden)."""
+        if not self._confirm_discard():
+            return False
+        profile = load_repository_profile()
+        if profile is None or profile.label != entry.repository:
+            QMessageBox.information(self, "Anderes Repository",
+                                    f"„{entry.name}“ liegt in {entry.repository}, eingerichtet ist "
+                                    f"{profile.label if profile else 'kein Repository'}.")
+            return False
+        repo = self._connect_repository(profile)
+        if repo is None:
+            return False
+        with repo:
+            return self._load_from_repository(repo, profile, entry.id)
+
+    def _load_from_repository(self, repo: Repository, profile: RepositoryProfile, diagram_id: int) -> bool:
+        try:
+            document, info = repo.load(diagram_id)
+        except DiagramNotFoundError:
+            recent.remove_recent_repository_diagram(profile.label, diagram_id)
+            self._update_start_page()
+            QMessageBox.warning(self, "Diagramm nicht gefunden",
+                                "Das Diagramm gibt es im Repository nicht mehr; es wurde aus der Liste entfernt.")
+            return False
+        except (RepositoryError, DocumentError) as exc:
+            QMessageBox.critical(self, "Öffnen fehlgeschlagen", str(exc))
+            return False
         self.path = None
         self.show_document(document, use_layout=True)
-        self._bind_repository(RepositorySource(profile, info, user))
+        self._bind_repository(RepositorySource(profile, info, repo.user))
         hint = "" if self.repo_source.editable else f" – gehört {info.owner}, nur lesen"
         self.statusBar().showMessage(f"Aus dem Repository geöffnet: {info.name} (Version {info.version}){hint}")
         return True
@@ -243,6 +271,8 @@ class RepositoryMixin:
             f"Im Repository gespeichert: {source.info.name} (Version {source.info.version})")
 
     def _bind_repository(self, source: RepositorySource) -> None:
+        recent.add_recent_repository_diagram(recent.RecentDiagram(
+            source.profile.label, source.info.id, source.info.name, source.info.owner))
         self.repo_source = source
         self._update_title()
         self.undo_stack.setClean()

@@ -9,6 +9,8 @@ Alles liegt in den Programmeinstellungen (`toolbar.app_settings()`, Gruppe `file
 
 from __future__ import annotations
 
+import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from erd_editor.ui import toolbar
@@ -70,3 +72,48 @@ def remove_recent_file(path: str | Path) -> None:
 
 def clear_recent_files() -> None:
     toolbar.app_settings().remove("files/recent")
+
+
+# ---------------------------------------------------------------------- Repository-Diagramme
+# Unter `repository/recent` (JSON) – „Verbindung entfernen“ löscht die Gruppe `repository`
+# und damit auch diese Liste. Jeder Eintrag merkt sich sein Repository (`profile.label`),
+# angezeigt werden nur die des eingerichteten Repositorys.
+
+REPOSITORY_RECENT = "repository/recent"
+
+
+@dataclass(frozen=True)
+class RecentDiagram:
+    repository: str  # RepositoryProfile.label, z. B. postgres@localhost/erd_repository
+    id: int
+    name: str
+    owner: str
+
+
+def _all_recent_diagrams() -> list[RecentDiagram]:
+    raw = toolbar.app_settings().value(REPOSITORY_RECENT, "", str)
+    try:
+        return [RecentDiagram(str(e["repository"]), int(e["id"]), str(e["name"]), str(e["owner"]))
+                for e in json.loads(raw or "[]")]
+    except (ValueError, TypeError, KeyError):
+        return []  # beschädigter Eintrag: lieber leere Liste als Absturz beim Start
+
+
+def _store_recent_diagrams(entries: list[RecentDiagram]) -> None:
+    settings = toolbar.app_settings()
+    settings.setValue(REPOSITORY_RECENT, json.dumps([asdict(e) for e in entries], ensure_ascii=False))
+    settings.sync()
+
+
+def recent_repository_diagrams(repository: str) -> list[RecentDiagram]:
+    """Zuletzt geöffnete/gespeicherte Diagramme dieses Repositorys, neueste zuerst."""
+    return [e for e in _all_recent_diagrams() if e.repository == repository][:MAX_RECENT]
+
+
+def add_recent_repository_diagram(entry: RecentDiagram) -> None:
+    rest = [e for e in _all_recent_diagrams() if (e.repository, e.id) != (entry.repository, entry.id)]
+    _store_recent_diagrams([entry, *rest][: MAX_RECENT * 4])  # Platz für mehrere Repositorys
+
+
+def remove_recent_repository_diagram(repository: str, diagram_id: int) -> None:
+    _store_recent_diagrams([e for e in _all_recent_diagrams() if (e.repository, e.id) != (repository, diagram_id)])

@@ -11,6 +11,7 @@ from erd_editor.persistence.document import document_from_dict, document_to_dict
 from erd_editor.persistence.repository import (
     ConflictError,
     DiagramInfo,
+    DiagramNotFoundError,
     NameTakenError,
     NotOwnerError,
     RepositoryProfile,
@@ -47,6 +48,8 @@ class FakeRepo:
         return [self.store.info(i) for i in self.store.rows]
 
     def load(self, diagram_id):
+        if diagram_id not in self.store.rows:
+            raise DiagramNotFoundError(diagram_id)
         return document_from_dict(self.store.rows[diagram_id]["content"]), self.store.info(diagram_id)
 
     def save_new(self, name, document):

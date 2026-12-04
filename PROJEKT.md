@@ -393,7 +393,18 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           für eine schlanke Ausgabe ohne Datenbank-Schreibzugriff, statt eines eigenen Branches
   - **Entschieden (2026-12-04):** nach dem ausführlichen Test nach `main` übernehmen, keine
     getrennte Version ohne Repository; wer es nicht braucht, blendet es mit dem Schalter aus
-- [ ] Programmstart ohne automatischen Einlese-Dialog (Idee 2026-12-03, noch nicht umgesetzt):
+- [x] Startseite (2026-12-04, Branch `startfenster`, baut auf `repository` auf): Start ohne
+      Einlese-Dialog; solange kein Diagramm offen ist, zeigt das Fenster links „Beginnen“
+      (Neues Diagramm, Diagrammdatei öffnen, Datenbank einlesen, Aus Repository öffnen –
+      dieselben QActions wie im Menü), rechts „Zuletzt geöffnet“ (lokale `.erd.json`) und
+      „Repository“ (zuletzt geöffnete/gespeicherte Repository-Diagramme des eingerichteten
+      Repositorys, mit Owner). Einfacher Klick öffnet; beim Anzeigen wird **nicht**
+      verbunden. Gelöschte Repository-Diagramme werden mit Hinweis aus der Liste entfernt.
+      Repository-Teil folgt dem Schalter „Repository-Funktionen anzeigen“. Neu: Datei →
+      „Schließen“ (Strg+W) führt zurück zur Startseite. Tests `tests/test_start_page.py`
+  - Offen, nur bei Bedarf: mehrere Repositories (mehrere Profile, Liste je Repository)
+- Ursprüngliche Idee dazu (2026-12-03):
+      Programmstart ohne automatischen Einlese-Dialog:
       Heute öffnet der Start ohne Argumente sofort „Datenbank einlesen“ (`main.py`,
       `QTimer.singleShot(0, window.open_connection_dialog)`) – ein Überbleibsel aus Version 1,
       als Einlesen die einzige Funktion war. Seit Modellieren, Dateien und Repository stört
@@ -579,6 +590,12 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
   unter `repository/`, das „Verbindung entfernen“ löscht); `_apply_repository_feature()`
   blendet `REPOSITORY_ACTIONS` und `repository_separator` aus. Ein schon geöffnetes
   Repository-Diagramm bleibt gebunden (Strg+S schreibt weiter ins Repository)
+- Startseite (`ui/start_page.py`): `central_stack` (QStackedWidget) mit Startseite (Index 0)
+  und Reitern + Ansicht (Index 1). `start_page_visible()`: keine Datenbank, keine Datei,
+  kein Repository-Diagramm; umgeschaltet in `_update_start_page()`, aufgerufen aus
+  `show_document()`, `_update_title()` und beim Schalter. Gemerkte Repository-Diagramme in
+  `recent.py` (`repository/recent` als JSON, `RecentDiagram` mit `profile.label`; „Verbindung
+  entfernen“ löscht sie mit), eingetragen in `_bind_repository()`
 
 ### Anwendungssymbol und späterer Build
 
@@ -617,8 +634,8 @@ Nächste Kandidaten (Abschnitt 10, „Später“):
   JSON-Dokument, ein Owner je Diagramm, andere nur lesend, Speichern überschreibt);
   auf Branch `repository` umgesetzt (Datenbankzugriff, Verbindungsdialog, Datei-Menüpunkte),
   733 Tests grün; nach dem Ausprobieren nach `main` übernehmen
-- Programmstart ohne automatischen Einlese-Dialog (Abschnitt 10): leeres Fenster mit Hinweis
-  in der Statuszeile; später evtl. eine Startseite
+- Startseite (Abschnitt 10): umgesetzt auf Branch `startfenster` (745 Tests grün).
+  Reihenfolge beim Übernehmen: erst `repository` nach `main`, dann `startfenster`
 
 ### Repository ausprobieren (Stand 2026-12-03, Branch `repository`)
 
