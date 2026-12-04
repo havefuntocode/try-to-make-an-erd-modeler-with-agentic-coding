@@ -211,6 +211,42 @@ def test_saving_to_file_unbinds_repository(env, monkeypatch, tmp_path):
     assert window.repo_source is None and window.windowTitle().startswith("shop.erd.json")
 
 
+REPO_ACTIONS = ("open_repository", "save_repository", "save_repository_as", "repository_settings")
+
+
+def test_feature_switch_hides_menus_and_is_remembered(env):
+    from erd_editor.main import MainWindow
+
+    window, _, _ = env
+    toggle = window.named_actions["repository_feature"]
+    assert toggle.isChecked()  # Standard: an
+    assert all(window.named_actions[n].isVisible() for n in REPO_ACTIONS)
+
+    toggle.setChecked(False)
+    assert not any(window.named_actions[n].isVisible() for n in REPO_ACTIONS)
+    assert not window.repository_separator.isVisible()
+
+    other = MainWindow()  # beim nächsten Start gemerkt
+    try:
+        assert not other.named_actions["repository_feature"].isChecked()
+        assert not other.named_actions["open_repository"].isVisible()
+    finally:
+        other.close()
+
+    toggle.setChecked(True)
+    assert all(window.named_actions[n].isVisible() for n in REPO_ACTIONS)
+
+
+def test_feature_switch_survives_removing_connection(env):
+    from erd_editor.ui.repository import repository_feature_enabled
+    from erd_editor.ui.repository_dialog import clear_repository_profile
+
+    window, _, _ = env
+    window.named_actions["repository_feature"].setChecked(False)
+    clear_repository_profile()  # „Verbindung entfernen“ löscht repository/…
+    assert not repository_feature_enabled()
+
+
 def test_open_dialog_lists_and_filters(qapp):
     now = datetime(2026, 12, 3, tzinfo=timezone.utc)
     diagrams = [DiagramInfo(1, "Shop", "anna", 2, now), DiagramInfo(2, "Personal", "ben", 1, now)]

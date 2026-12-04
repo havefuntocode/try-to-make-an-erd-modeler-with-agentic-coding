@@ -27,6 +27,7 @@ from erd_editor.persistence.repository import (
     RepositoryProfile,
 )
 from erd_editor.ui.repository_dialog import RepositoryOpenDialog, load_repository_profile
+from erd_editor.ui.toolbar import app_settings
 
 
 @dataclass(frozen=True)
@@ -46,9 +47,43 @@ class RepositorySource:
         return f"{self.info.name} (Repository{'' if self.editable else ', schreibgeschützt'})"
 
 
+FEATURE_KEY = "features/repository"  # bewusst nicht unter repository/ (das löscht „Verbindung entfernen“)
+REPOSITORY_ACTIONS = ("open_repository", "save_repository", "save_repository_as", "repository_settings")
+
+
+def repository_feature_enabled() -> bool:
+    """Schalter Einstellungen → „Repository-Funktionen anzeigen“ (Standard: an)."""
+    return app_settings().value(FEATURE_KEY, True, bool)
+
+
 class RepositoryMixin:
     repo_source: RepositorySource | None = None
     repository_opener = staticmethod(Repository.open)  # in Tests austauschbar
+
+    # ------------------------------------------------------------------ Schalter
+
+    def set_repository_feature(self, enabled: bool) -> None:
+        settings = app_settings()
+        settings.setValue(FEATURE_KEY, enabled)
+        settings.sync()
+        self._apply_repository_feature()
+        self.statusBar().showMessage(f"Repository-Funktionen {'angezeigt' if enabled else 'ausgeblendet'}", 5000)
+
+    def _apply_repository_feature(self) -> None:
+        """Menüpunkte ein-/ausblenden. Ein schon geöffnetes Repository-Diagramm bleibt daran gebunden."""
+        enabled = repository_feature_enabled()
+        actions = getattr(self, "named_actions", {})
+        toggle = actions.get("repository_feature")
+        if toggle is not None and toggle.isChecked() != enabled:
+            toggle.blockSignals(True)
+            toggle.setChecked(enabled)
+            toggle.blockSignals(False)
+        for name in REPOSITORY_ACTIONS:
+            if name in actions:
+                actions[name].setVisible(enabled)
+        separator = getattr(self, "repository_separator", None)
+        if separator is not None:
+            separator.setVisible(enabled)
 
     # ------------------------------------------------------------------ Zugang
 

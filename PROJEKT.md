@@ -388,6 +388,11 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           Strg+S schreibt ein Repository-Diagramm zurück, ein fremdes speichert es als Kopie.
           Versionskonflikt → Hinweis, nichts wird überschrieben. Ohne eingerichtete Verbindung
           wird angeboten, sie einzurichten. Tests `tests/test_repository_ui.py`
+    - [x] Schalter Einstellungen → „Repository-Funktionen anzeigen“ (2026-12-04, Standard:
+          an, gemerkt): blendet die drei Datei-Menüpunkte und „Repository-Verbindung …“ aus –
+          für eine schlanke Ausgabe ohne Datenbank-Schreibzugriff, statt eines eigenen Branches
+  - **Entschieden (2026-12-04):** nach dem ausführlichen Test nach `main` übernehmen, keine
+    getrennte Version ohne Repository; wer es nicht braucht, blendet es mit dem Schalter aus
 - [ ] Programmstart ohne automatischen Einlese-Dialog (Idee 2026-12-03, noch nicht umgesetzt):
       Heute öffnet der Start ohne Argumente sofort „Datenbank einlesen“ (`main.py`,
       `QTimer.singleShot(0, window.open_connection_dialog)`) – ein Überbleibsel aus Version 1,
@@ -570,6 +575,10 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
   `show_document()` und Speichern als Datei setzen sie zurück. Jede Aktion öffnet über
   `repository_opener` (in Tests ersetzt) eine eigene Verbindung. Titel/Fußzeile/Exportname
   über `_document_name()`. Tests müssen `QInputDialog.getText` ersetzen (Name, Passwort)
+- Schalter „Repository-Funktionen anzeigen“: QSettings `features/repository` (bewusst nicht
+  unter `repository/`, das „Verbindung entfernen“ löscht); `_apply_repository_feature()`
+  blendet `REPOSITORY_ACTIONS` und `repository_separator` aus. Ein schon geöffnetes
+  Repository-Diagramm bleibt gebunden (Strg+S schreibt weiter ins Repository)
 
 ### Anwendungssymbol und späterer Build
 
@@ -685,6 +694,9 @@ selbst an.
 - [ ] Ungespeicherte Änderungen und dann „Aus Repository öffnen …“ → Rückfrage
 - [ ] Drucken/PDF-Export eines Repository-Diagramms: Fußzeile und Dateivorschlag tragen den
       Namen aus dem Repository
+- [ ] Einstellungen → „Repository-Funktionen anzeigen“ abschalten: die drei Datei-Menüpunkte
+      und „Repository-Verbindung …“ verschwinden; nach Neustart weiterhin aus; wieder
+      einschalten → alles zurück, die eingerichtete Verbindung ist noch da
 
 ### Entscheidungen und Rahmen
 

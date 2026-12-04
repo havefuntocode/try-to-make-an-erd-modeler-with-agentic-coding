@@ -157,7 +157,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         self._fill_recent_menu()
         file_menu.addAction(self._named("save", self._action("&Speichern", self.save, QKeySequence.StandardKey.Save)))
         file_menu.addAction(self._action("Speichern &unter …", self.save_as, QKeySequence("Ctrl+Shift+S")))
-        file_menu.addSeparator()
+        self.repository_separator = file_menu.addSeparator()
         file_menu.addAction(self._named("open_repository", self._action("Aus &Repository öffnen …", self.open_from_repository)))
         file_menu.addAction(self._named("save_repository", self._action("Im Repository speic&hern", self.save_to_repository)))
         file_menu.addAction(self._named("save_repository_as", self._action("Im Repository speichern unter …", self.save_to_repository_as)))
@@ -279,7 +279,12 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
             self.option_actions[field] = action
 
         settings_menu = self.menuBar().addMenu("E&instellungen")
+        feature = self._named("repository_feature", QAction("Repository-&Funktionen anzeigen", self, checkable=True))
+        feature.setToolTip("Zentralen Diagrammspeicher (PostgreSQL) in den Menüs anbieten")
+        feature.toggled.connect(self.set_repository_feature)
+        settings_menu.addAction(feature)
         settings_menu.addAction(self._named("repository_settings", self._action("&Repository-Verbindung …", self.repository_settings_dialog)))
+        self._apply_repository_feature()
         self._sync_display_menu()
 
     # ------------------------------------------------------------------ Darstellungsoptionen
