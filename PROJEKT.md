@@ -614,6 +614,43 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
 
 ## 13. Offene Punkte
 
+### Stand 2026-12-04 – hier weitermachen
+
+**Branches** (alle gepusht, `main` seit `949d40a` unverändert):
+
+| Branch | Inhalt | Zustand |
+|---|---|---|
+| `main` | Stand bis CHECK-Constraints, Datei-Dialoge, Passwortspeicher | unverändert |
+| `repository` | zentraler Diagrammspeicher in PostgreSQL + Schalter „Repository-Funktionen anzeigen“ | fertig, 735 Tests grün |
+| `startfenster` | baut auf `repository` auf: Startseite, Datei → Schließen | fertig, 745 Tests grün |
+
+**Nächster Schritt (vereinbart für 2026-12-05):** Branches nach `main` übernehmen –
+entschieden ist „mergen statt getrennter Version“ (Abschnitt 10, Repository):
+1. Michael testet auf `startfenster` (enthält alles) nach den Checklisten unten
+2. Gefundene Fehler auf dem Branch beheben
+3. Erst `repository` nach `main` (Vorspulen ohne Konflikte, `main` hat sich nicht
+   verändert), dann `startfenster` nach `main`; Tests laufen lassen, pushen
+4. Danach Branches löschen oder als Erinnerung behalten (Michael entscheidet)
+
+**Starten:** in VS Code unten links den Branch prüfen (`startfenster`), dann im Terminal im
+Projektordner `.venv\Scripts\python -m erd_editor.main` – ohne Argumente erscheint die
+Startseite.
+
+**Startseite testen**
+- [ ] Start ohne Argumente → Startseite statt „Datenbank einlesen“
+- [ ] Die vier Einträge unter „Beginnen“ öffnen dasselbe wie die Menüpunkte
+- [ ] Datei öffnen, Datei → Schließen (Strg+W) → wieder Startseite, Datei steht unter
+      „Zuletzt geöffnet“; Klick darauf öffnet sie
+- [ ] Datei umbenennen oder löschen, dann in der Liste anklicken → Hinweis, Eintrag
+      verschwindet
+- [ ] Repository-Diagramm öffnen oder speichern, schließen → steht unter „Repository“ mit
+      Owner; Klick verbindet erst jetzt und öffnet es
+- [ ] Repository-Diagramm in pgAdmin löschen, dann in der Liste anklicken → Hinweis, Eintrag
+      verschwindet
+- [ ] Server aus: Startseite erscheint trotzdem sofort (kein Warten beim Start)
+- [ ] „Repository-Funktionen anzeigen“ aus → Repository-Teil der Startseite verschwindet
+- [ ] Ungespeicherte Änderungen, dann Strg+W → Rückfrage; „Abbrechen“ lässt das Diagramm offen
+
 ### Stand 2026-12-03
 
 Version 1–3 und die Punkte unter „Später“ bis auf die offenen sind fertig. Zuletzt dazugekommen:
@@ -680,7 +717,7 @@ selbst an.
 - Ist kein Passwort im keyring, wird es bei jedem Zugriff abgefragt
 
 **Erster Test**
-1. Branch prüfen (`git branch --show-current` → `repository`), Editor starten:
+1. Branch prüfen (`git branch --show-current` → `repository` oder `startfenster`), Editor starten:
    `.venv\Scripts\python -m erd_editor.main`
 2. Einstellungen → Repository-Verbindung …, Passwort eintragen, „Verbindung testen“,
    „Übernehmen“
