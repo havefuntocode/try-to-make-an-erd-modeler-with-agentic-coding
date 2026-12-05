@@ -659,6 +659,10 @@ entschieden ist „mergen statt getrennter Version“ (Abschnitt 10, Repository)
   verständlichen Worten (`explain_connect_error()`: Passwort, Datenbank fehlt, keine
   Freigabe, Server aus), Treibermeldung unter „Details“
 
+- „Im Repository speichern unter …“ mit vergebenem Namen: statt Ja/Nein-Frage jetzt Dialog
+  `NameTakenDialog` mit Textfeld; ein anderer eigener Name überschreibt jenes Diagramm, ein
+  freier legt neu an; ist der neue Name inzwischen vergeben, fragt der Dialog erneut
+
 **Starten:** in VS Code unten links den Branch prüfen (`startfenster`), dann im Terminal im
 Projektordner `.venv\Scripts\python -m erd_editor.main` – ohne Argumente erscheint die
 Startseite.
@@ -757,8 +761,9 @@ selbst an.
 **Ausführlich testen (Vorschläge)**
 - [x] Neues Diagramm (Datei → Neu), Tabellen anlegen, „Im Repository speichern unter …“,
       wieder öffnen: Tabellen, Teildiagramme, Notizen, Farben und Darstellung vollständig
-- [ ] Gleichen Namen noch einmal speichern → Rückfrage; „Nein“ ändert nichts, „Ja“ erhöht
-      die Version
+- [x] Gleichen Namen noch einmal speichern → Rückfrage; „Nein“ ändert nichts, „Ja“ erhöht
+      die Version (2026-12-05 verbessert: Dialog „Name schon vergeben“ mit Textfeld, vorbelegt
+      mit dem Namen; unverändert → „Überschreiben“, geändert → „Speichern“ legt neu an)
 - [x] Zweiter Benutzer: in pgAdmin eine Rolle anlegen (`CREATE ROLE kollegin LOGIN PASSWORD
       '…'`, `GRANT CONNECT ON DATABASE erd_repository TO kollegin`), im Dialog als diese
       Rolle verbinden. Diagramme von `postgres` erscheinen grau, öffnen sich schreibgeschützt,
@@ -771,15 +776,15 @@ selbst an.
 - [x] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
       „kein Repository“ (2026-12-05 ergänzt: „Übernehmen“ prüft jetzt ebenfalls – fremde
       Datenbank wird abgelehnt, bei nicht erreichbarem Server Rückfrage)
-- [ ] „Neues Repository anlegen …“ mit dem Namen einer vorhandenen Datenbank → Abbruch,
+- [x] „Neues Repository anlegen …“ mit dem Namen einer vorhandenen Datenbank → Abbruch,
       nichts verändert; mit neuem Namen → neue Datenbank in pgAdmin sichtbar
 - [ ] Falsches Passwort, Server aus → verständliche Fehlermeldung, kein Absturz
-- [ ] Repository-Diagramm als Datei speichern → Titel zeigt danach den Dateinamen,
+- [x] Repository-Diagramm als Datei speichern → Titel zeigt danach den Dateinamen,
       Strg+S schreibt in die Datei
-- [ ] Ungespeicherte Änderungen und dann „Aus Repository öffnen …“ → Rückfrage
-- [ ] Drucken/PDF-Export eines Repository-Diagramms: Fußzeile und Dateivorschlag tragen den
+- [x] Ungespeicherte Änderungen und dann „Aus Repository öffnen …“ → Rückfrage
+- [x] Drucken/PDF-Export eines Repository-Diagramms: Fußzeile und Dateivorschlag tragen den
       Namen aus dem Repository
-- [ ] Einstellungen → „Repository-Funktionen anzeigen“ abschalten: die drei Datei-Menüpunkte
+- [x] Einstellungen → „Repository-Funktionen anzeigen“ abschalten: die drei Datei-Menüpunkte
       und „Repository-Verbindung …“ verschwinden; nach Neustart weiterhin aus; wieder
       einschalten → alles zurück, die eingerichtete Verbindung ist noch da
 

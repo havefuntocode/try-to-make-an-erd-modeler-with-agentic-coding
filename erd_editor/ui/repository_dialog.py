@@ -352,3 +352,54 @@ class RepositoryOpenDialog(QDialog):
 
     def _update_ok(self, *_args) -> None:
         self.buttons.button(QDialogButtonBox.StandardButton.Open).setEnabled(self.selected() is not None)
+
+
+class NameTakenDialog(QDialog):
+    """Name beim „Speichern unter“ schon vergeben: überschreiben oder Namen gleich hier ändern.
+
+    Das Textfeld ist mit dem vergebenen Namen vorbelegt. Steht dort ein Name, unter dem der
+    Benutzer schon ein Diagramm hat, heißt die Schaltfläche „Überschreiben“, sonst
+    „Speichern“. `own` ordnet den eigenen Diagrammnamen ihr Änderungsdatum zu.
+    """
+
+    def __init__(self, name: str, own: dict[str, str], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Name schon vergeben")
+        self._own = own
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.name_edit = QLineEdit(name)
+        self.name_edit.selectAll()
+        self.name_edit.textChanged.connect(self._update)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.hint)
+        form = QFormLayout()
+        form.addRow("Name des Diagramms:", self.name_edit)
+        layout.addLayout(form)
+        layout.addWidget(self.buttons)
+        self.resize(460, self.sizeHint().height())
+        self._update()
+
+    def name(self) -> str:
+        return self.name_edit.text().strip()
+
+    def overwrites(self) -> bool:
+        return self.name() in self._own
+
+    def _update(self, *_args) -> None:
+        name = self.name()
+        ok = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setEnabled(bool(name))
+        if self.overwrites():
+            ok.setText("Überschreiben")
+            self.hint.setText(f"Du hast schon ein Diagramm „{name}“ im Repository (geändert {self._own[name]}). "
+                              "Überschreiben oder einen anderen Namen eingeben:")
+        else:
+            ok.setText("Speichern")
+            self.hint.setText("Unter diesem Namen hast du noch kein Diagramm – es wird neu angelegt."
+                              if name else "Bitte einen Namen eingeben.")

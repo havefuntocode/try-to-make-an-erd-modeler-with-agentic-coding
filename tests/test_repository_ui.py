@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QInputDialog, QMessageBox
 
 from erd_editor.persistence import credentials
 from erd_editor.persistence.document import document_from_dict, document_to_dict
@@ -16,7 +16,7 @@ from erd_editor.persistence.repository import (
     NotOwnerError,
     RepositoryProfile,
 )
-from erd_editor.ui.repository_dialog import RepositoryOpenDialog, save_repository_profile
+from erd_editor.ui.repository_dialog import NameTakenDialog, RepositoryOpenDialog, save_repository_profile
 
 PROFILE = RepositoryProfile("localhost", None, "anna", "erd_repository")
 
@@ -175,17 +175,66 @@ def test_conflict_is_reported_not_overwritten(env, monkeypatch):
     assert warned == ["Inzwischen geändert"] and store.rows[1]["content"] == {"anders": True}
 
 
-@pytest.mark.parametrize("confirm", [True, False])
-def test_same_name_asks_before_overwriting_own(env, monkeypatch, confirm):
+def answer_name_taken(monkeypatch, *replies):
+    """Dialog „Name schon vergeben“ ersetzen: je Aufruf ein Name (None = Abbrechen)."""
+    replies, shown = list(replies), []
+
+    def fake_exec(self):
+        shown.append(self.name())
+        reply = replies.pop(0)
+        if reply is None:
+            return QDialog.DialogCode.Rejected
+        self.name_edit.setText(reply)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(NameTakenDialog, "exec", fake_exec)
+    return shown
+
+
+@pytest.fixture
+def saved_shop(env, monkeypatch):
+    """„Shop“ liegt schon im Repository; das Fenster zeigt ein ungebundenes Diagramm."""
     window, store, _ = env
     answer_name(monkeypatch, "Shop")
     window.save_to_repository_as()
     window.load_diagram(window.document.diagram)  # wie ein neues, ungebundenes Diagramm
     assert window.repo_source is None
-    buttons = QMessageBox.StandardButton
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: buttons.Yes if confirm else buttons.No)
-    assert window.save_to_repository_as() is confirm
-    assert len(store.rows) == 1 and store.rows[1]["version"] == (2 if confirm else 1)
+    return window, store
+
+
+def test_same_name_keep_name_overwrites(saved_shop, monkeypatch):
+    window, store = saved_shop
+    shown = answer_name_taken(monkeypatch, "Shop")
+    assert window.save_to_repository_as()
+    assert shown == ["Shop"]  # Textfeld mit dem vergebenen Namen vorbelegt
+    assert len(store.rows) == 1 and store.rows[1]["version"] == 2
+
+
+def test_same_name_cancel_changes_nothing(saved_shop, monkeypatch):
+    window, store = saved_shop
+    answer_name_taken(monkeypatch, None)
+    assert not window.save_to_repository_as()
+    assert len(store.rows) == 1 and store.rows[1]["version"] == 1 and window.repo_source is None
+
+
+def test_same_name_changed_in_dialog_saves_new(saved_shop, monkeypatch):
+    window, store = saved_shop
+    answer_name_taken(monkeypatch, " Shop 2 ")
+    assert window.save_to_repository_as()
+    assert [(r["name"], r["version"]) for r in store.rows.values()] == [("Shop", 1), ("Shop 2", 1)]
+    assert window.repo_source.info.name == "Shop 2"
+
+
+def test_name_taken_dialog_button_follows_name(qapp):
+    dialog = NameTakenDialog("Shop", {"Shop": "03.12.2026 10:00", "Lager": "01.12.2026 09:00"})
+    ok = dialog.buttons.button(QDialogButtonBox.StandardButton.Ok)
+    assert ok.text() == "Überschreiben" and "03.12.2026" in dialog.hint.text()
+    dialog.name_edit.setText("Shop neu")
+    assert ok.text() == "Speichern" and not dialog.overwrites()
+    dialog.name_edit.setText("Lager")
+    assert ok.text() == "Überschreiben" and dialog.overwrites()
+    dialog.name_edit.setText("  ")
+    assert not ok.isEnabled()
 
 
 def test_without_profile_offers_setup(env, monkeypatch):

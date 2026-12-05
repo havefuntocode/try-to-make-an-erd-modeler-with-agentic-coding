@@ -34,7 +34,7 @@ from erd_editor.persistence.repository import (
     server_reachable,
 )
 from erd_editor.ui import recent
-from erd_editor.ui.repository_dialog import RepositoryOpenDialog, load_repository_profile
+from erd_editor.ui.repository_dialog import NameTakenDialog, RepositoryOpenDialog, load_repository_profile
 from erd_editor.ui.toolbar import app_settings
 
 
@@ -352,14 +352,8 @@ class RepositoryMixin:
             return False
         self.store_view_state()
         with repo:
-            try:
-                info = repo.save_new(name, self.document)
-            except NameTakenError:
-                info = self._overwrite_own(repo, name)
-                if info is None:
-                    return False
-            except RepositoryError as exc:
-                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(exc))
+            info = self._save_new_or_overwrite(repo, name)
+            if info is None:
                 return False
             user = repo.user
         self._after_repository_save(RepositorySource(profile, info, user))
@@ -371,21 +365,31 @@ class RepositoryMixin:
                 "Ab jetzt bearbeitest du die Kopie.")
         return True
 
-    def _overwrite_own(self, repo: Repository, name: str) -> DiagramInfo | None:
-        """Eigenes Diagramm gleichen Namens nach Rückfrage überschreiben."""
+    def _save_new_or_overwrite(self, repo: Repository, name: str) -> DiagramInfo | None:
+        """Neu anlegen; ist der Name schon vergeben, Namen ändern oder überschreiben lassen.
+
+        Der Dialog „Name schon vergeben“ zeigt den Namen in einem Textfeld: unverändert
+        (oder ein anderer eigener Name) → überschreiben, sonst neu anlegen. Ist auch der neue
+        Name inzwischen vergeben, fragt er erneut.
+        """
         try:
-            existing = next(d for d in repo.list_diagrams() if d.name == name and d.editable_by(repo.user))
-        except (StopIteration, RepositoryError):
-            QMessageBox.critical(self, "Speichern fehlgeschlagen", f"Name „{name}“ ist schon vergeben")
-            return None
-        changed = existing.changed_at.astimezone().strftime("%d.%m.%Y %H:%M")
-        answer = QMessageBox.question(
-            self, "Name schon vergeben",
-            f"Du hast schon ein Diagramm „{name}“ im Repository (geändert {changed}). Überschreiben?")
-        if answer != QMessageBox.StandardButton.Yes:
-            return None
-        try:
-            return repo.save(existing.id, self.document, existing.version)
+            while True:
+                try:
+                    return repo.save_new(name, self.document)
+                except NameTakenError:
+                    pass
+                own = {d.name: d for d in repo.list_diagrams() if d.editable_by(repo.user)}
+                if name not in own:  # sollte nicht vorkommen: vergeben, aber nicht als eigenes sichtbar
+                    QMessageBox.critical(self, "Speichern fehlgeschlagen", f"Name „{name}“ ist schon vergeben")
+                    return None
+                dialog = NameTakenDialog(
+                    name, {n: d.changed_at.astimezone().strftime("%d.%m.%Y %H:%M") for n, d in own.items()}, self)
+                if dialog.exec() != QDialog.DialogCode.Accepted:
+                    return None
+                name = dialog.name()
+                if dialog.overwrites():
+                    existing = own[name]
+                    return repo.save(existing.id, self.document, existing.version)
         except RepositoryError as exc:
             QMessageBox.critical(self, "Speichern fehlgeschlagen", str(exc))
             return None
