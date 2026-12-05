@@ -679,9 +679,9 @@ Startseite.
       Owner; Klick verbindet erst jetzt und öffnet es
 - [ ] Repository-Diagramm in pgAdmin löschen, dann in der Liste anklicken → Hinweis, Eintrag
       verschwindet
-- [ ] Server aus: Startseite erscheint trotzdem sofort (kein Warten beim Start)
+- [x] Server aus: Startseite erscheint trotzdem sofort (kein Warten beim Start)
 - [ ] „Repository-Funktionen anzeigen“ aus → Repository-Teil der Startseite verschwindet
-- [ ] Ungespeicherte Änderungen, dann Strg+W → Rückfrage; „Abbrechen“ lässt das Diagramm offen
+- [x] Ungespeicherte Änderungen, dann Strg+W → Rückfrage; „Abbrechen“ lässt das Diagramm offen
 
 ### Stand 2026-12-03
 
@@ -771,14 +771,14 @@ selbst an.
       (2026-12-05 verbessert: Namensvorschlag „<Name> (Kopie)“, danach Hinweis „Eigene Kopie
       angelegt – das Original bleibt unverändert“)
 - [x] Ohne `GRANT CONNECT`: Verbindung wird abgelehnt (2026-12-05: Meldung „kollegin darf sich nicht mit … verbinden“)
-- [ ] Konflikt: dasselbe Diagramm in zwei Editor-Fenstern öffnen, in beiden ändern, erst im
+- [x] Konflikt: dasselbe Diagramm in zwei Editor-Fenstern öffnen, in beiden ändern, erst im
       einen, dann im anderen speichern → zweites meldet „Inzwischen geändert“
 - [x] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
       „kein Repository“ (2026-12-05 ergänzt: „Übernehmen“ prüft jetzt ebenfalls – fremde
       Datenbank wird abgelehnt, bei nicht erreichbarem Server Rückfrage)
 - [x] „Neues Repository anlegen …“ mit dem Namen einer vorhandenen Datenbank → Abbruch,
       nichts verändert; mit neuem Namen → neue Datenbank in pgAdmin sichtbar
-- [ ] Falsches Passwort, Server aus → verständliche Fehlermeldung, kein Absturz
+- [x] Falsches Passwort, Server aus → verständliche Fehlermeldung, kein Absturz
 - [x] Repository-Diagramm als Datei speichern → Titel zeigt danach den Dateinamen,
       Strg+S schreibt in die Datei
 - [x] Ungespeicherte Änderungen und dann „Aus Repository öffnen …“ → Rückfrage
