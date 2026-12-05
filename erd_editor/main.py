@@ -138,7 +138,15 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
     def _action(self, text: str, slot, shortcut=None) -> QAction:
         action = QAction(text, self)
         if shortcut is not None:
-            action.setShortcuts(shortcut if isinstance(shortcut, list) else [shortcut])
+            # Standardkürzel haben je Plattform mehrere Belegungen (Close: Strg+F4 und Strg+W);
+            # in eine Liste verpackt bliebe nur die erste übrig – daher hier ausklappen.
+            keys: list[QKeySequence] = []
+            for key in shortcut if isinstance(shortcut, list) else [shortcut]:
+                if isinstance(key, QKeySequence.StandardKey):
+                    keys.extend(QKeySequence.keyBindings(key))
+                else:
+                    keys.append(key)
+            action.setShortcuts(keys)
         action.triggered.connect(slot)
         return action
 
@@ -717,6 +725,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
     def open_recent(self, path: Path) -> bool:
         if not Path(path).is_file():
             recent.remove_recent_file(path)
+            self._update_start_page()
             QMessageBox.warning(self, "Datei nicht gefunden",
                                 f"{path}\n\nDie Datei gibt es nicht mehr; sie wurde aus der Liste entfernt.")
             return False

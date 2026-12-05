@@ -147,12 +147,20 @@ def test_open_foreign_diagram_is_read_only(env, monkeypatch):
     assert not window.save_to_repository()
     assert shown == ["Schreibgeschützt"] and store.rows[1]["version"] == 1
 
-    # Strg+S speichert eine eigene Kopie (Name vorgeschlagen)
-    asked = answer_name(monkeypatch, "Shop")
+    # Strg+S speichert eine eigene Kopie („(Kopie)“ vorgeschlagen, danach Hinweis)
+    shown.clear()
+    asked = answer_name(monkeypatch, "Shop (Kopie)")
     assert window.save()
-    assert asked == ["Shop"]
-    assert [(r["name"], r["owner"]) for r in store.rows.values()] == [("Shop", "anna"), ("Shop", "ben")]
+    assert asked == ["Shop (Kopie)"]
+    assert shown == ["Eigene Kopie angelegt"]
+    assert [(r["name"], r["owner"]) for r in store.rows.values()] == [("Shop", "anna"), ("Shop (Kopie)", "ben")]
     assert window.repo_source.editable and window.named_actions["save_repository"].isEnabled()
+
+    # die eigene Kopie erneut speichern: kein Kopie-Hinweis mehr, Name bleibt
+    shown.clear()
+    window.setWindowModified(True)
+    assert window.save()
+    assert shown == [] and store.rows[2]["version"] == 2
 
 
 def test_conflict_is_reported_not_overwritten(env, monkeypatch):

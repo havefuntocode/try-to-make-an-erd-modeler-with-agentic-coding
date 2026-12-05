@@ -156,3 +156,62 @@ def test_u_route_goes_around_blocking_box():
 def test_old_layout_without_schema_frames():
     layout = document_from_dict({"format": "erd-editor", "version": 1, "layout": {}}).layout
     assert layout == Layout()
+
+
+# ---------------------------------------------------------------------- leere Rahmen (neues Diagramm)
+
+
+def _empty_db(name="demo", dialect=None, base=None):
+    from erd_editor.model import Diagram, Dialect
+    from erd_editor.model.editing import add_database
+
+    return add_database(base or Diagram(), name, dialect or Dialect.POSTGRESQL, "public")
+
+
+def _contains(outer: QRectF, inner: QRectF) -> bool:
+    return outer.contains(inner)
+
+
+def test_empty_schema_sits_inside_its_database_below_header(qapp):
+    s = DiagramScene()
+    s.load(_empty_db())
+    db, schema = s.containers["demo"], s.schema_items[("demo", "public")]
+    assert _contains(db.rect, schema.rect)
+    assert schema.rect.top() >= db.header_rect.bottom()  # Kopfzeile der Datenbank bleibt frei
+
+
+def test_empty_database_is_placed_below_existing_ones(qapp, test_schema):
+    s = DiagramScene()
+    s.load(_empty_db("neu", base=test_schema))
+    new = s.containers["neu"]
+    for name, other in s.containers.items():
+        if name != "neu":
+            assert not new.rect.intersects(other.rect), name
+    assert _contains(new.rect, s.schema_items[("neu", "public")].rect)
+
+
+def test_empty_database_can_be_moved_with_its_schema(qapp):
+    s = DiagramScene()
+    s.load(_empty_db())
+    db, schema = s.containers["demo"], s.schema_items[("demo", "public")]
+    before_db, before_schema = db.rect, schema.rect
+    schema.move_by(40, 30)  # leeres Schema: verschiebt die ganze Datenbank
+    assert db.rect.topLeft() == before_db.topLeft() + QPointF(40, 30)
+    assert schema.rect.topLeft() == before_schema.topLeft() + QPointF(40, 30)
+    assert s.current_layout().frames  # Lage wird mit dem Layout gespeichert
+
+
+def test_first_table_lands_inside_moved_empty_frame(qapp):
+    from erd_editor.model import Index, IndexKind
+    from erd_editor.model.editing import add_table
+
+    s = DiagramScene()
+    diagram = _empty_db()
+    s.load(diagram)
+    s.containers["demo"].move_by(300, 200)
+    frame = s.containers["demo"].rect
+    table = Table("kunde", [Column("id", "integer", nullable=False)], [Index("PRIMARY", IndexKind.PRIMARY, ("id",))])
+    s.update_diagram(add_table(diagram, TableRef("demo", "public", "kunde"), table))
+    box = s.entities[TableRef("demo", "public", "kunde")]
+    assert _contains(s.schema_items[("demo", "public")].rect, box.mapRectToScene(box.rect))
+    assert s.containers["demo"].rect.topLeft() == frame.topLeft()  # Rahmen springt nicht

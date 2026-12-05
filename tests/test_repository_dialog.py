@@ -111,6 +111,35 @@ def test_test_connection_hints_at_create_for_foreign_database(qapp, vault):
     assert "kein Repository" in d.status.text() and "Neues Repository anlegen" in d.status.text()
 
 
+def test_accept_refuses_foreign_database(qapp, vault, monkeypatch):
+    def opener(p, pw):
+        raise NotARepositoryError("Die Datenbank 'dq_demo' ist kein Repository")
+
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[1]))
+    d = dialog(opener=opener)
+    d.database.setText("dq_demo")
+    d.password.setText("pw")
+    d.accept()
+    assert warned == ["Kein Repository"]
+    assert load_repository_profile() is None and vault == {}  # nichts übernommen
+    assert d.result() != QDialog.DialogCode.Accepted
+
+
+@pytest.mark.parametrize("answer, saved", [(QMessageBox.StandardButton.No, False),
+                                           (QMessageBox.StandardButton.Yes, True)])
+def test_accept_unreachable_server_asks(qapp, vault, monkeypatch, answer, saved):
+    def opener(p, pw):
+        raise RepositoryError("Server nicht erreichbar")
+
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[1]) or answer)
+    d = dialog(opener=opener)
+    d.accept()
+    assert asked == ["Repository nicht geprüft"]
+    assert (load_repository_profile() is not None) == saved
+
+
 def test_create_asks_first(qapp, vault, monkeypatch):
     created = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)

@@ -2,6 +2,7 @@
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from erd_editor.persistence import credentials
@@ -59,6 +60,19 @@ def test_opening_file_from_list_and_closing_again(window, tmp_path, test_schema)
     assert on_start_page(window) and window.path is None
 
 
+def test_close_shortcut_ctrl_w(window, test_schema):
+    """Strg+W schließt (Standardkürzel mit mehreren Belegungen bleiben vollständig)."""
+    shortcuts = [s.toString() for s in window.named_actions["close"].shortcuts()]
+    assert "Ctrl+W" in shortcuts and "Ctrl+F4" in shortcuts
+    window.load_diagram(test_schema)
+    window.setWindowModified(False)
+    window.show()
+    QTest.qWaitForWindowExposed(window)
+    window.view.setFocus()
+    QTest.keyClick(window.view, Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)
+    assert on_start_page(window)
+
+
 def test_close_asks_when_modified(window, test_schema, monkeypatch):
     window.load_diagram(test_schema)
     assert not on_start_page(window)  # Diagramm ohne Datei ist offen
@@ -102,6 +116,20 @@ def test_repository_diagrams_listed_after_save_and_opened_by_click(window, monke
     entry = window.start_page.diagrams.item(0).data(Qt.ItemDataRole.UserRole)
     assert window.open_recent_repository_diagram(entry)
     assert not on_start_page(window) and window.repo_source.info.name == "Shop"
+
+
+def test_deleted_file_is_removed_from_list(window, tmp_path, test_schema, monkeypatch):
+    path = tmp_path / "weg.erd.json"
+    save_document(DiagramDocument(test_schema), path)
+    recent.add_recent_file(path)
+    window._update_start_page()
+    assert items(window.start_page.files)[0].startswith("weg.erd.json")
+    path.unlink()
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[1]))
+    window.start_page.files.itemClicked.emit(window.start_page.files.item(0))
+    assert warned == ["Datei nicht gefunden"]
+    assert items(window.start_page.files) == []  # Liste auf der Startseite sofort aktualisiert
 
 
 def test_deleted_repository_diagram_is_removed_from_list(window, monkeypatch):

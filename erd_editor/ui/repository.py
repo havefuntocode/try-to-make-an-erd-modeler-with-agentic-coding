@@ -218,7 +218,10 @@ class RepositoryMixin:
         profile = source.profile if source is not None else self._repository_profile()
         if profile is None:
             return False
-        if source is not None:
+        copy_of = source.info if source is not None and not source.editable else None
+        if copy_of is not None:
+            suggestion = f"{copy_of.name} (Kopie)"  # fremdes Diagramm: Kopie klar vom Original unterscheiden
+        elif source is not None:
             suggestion = source.info.name
         else:
             suggestion = self.path.name.removesuffix(FILE_SUFFIX) if self.path else ""
@@ -243,6 +246,12 @@ class RepositoryMixin:
                 return False
             user = repo.user
         self._after_repository_save(RepositorySource(profile, info, user))
+        if copy_of is not None:
+            QMessageBox.information(
+                self, "Eigene Kopie angelegt",
+                f"„{info.name}“ ist als dein eigenes Diagramm im Repository gespeichert.\n\n"
+                f"Das Original „{copy_of.name}“ von {copy_of.owner} bleibt unverändert. "
+                "Ab jetzt bearbeitest du die Kopie.")
         return True
 
     def _overwrite_own(self, repo: Repository, name: str) -> DiagramInfo | None:

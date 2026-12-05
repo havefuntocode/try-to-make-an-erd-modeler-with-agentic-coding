@@ -71,6 +71,8 @@ class ContainerItem(QGraphicsObject):
         self.members: list[EntityItem] = []
         self.schemas: list[ContainerItem] = []  # innere Rahmen (Schemas), nur bei Datenbanken
         self.manual_rect: QRectF | None = None  # von Hand aufgezogener Rahmen (Szenenkoordinaten)
+        self.anchor = QPointF(0, 0)  # linke obere Ecke, solange der Rahmen leer ist (setzt die Szene)
+        self.owner: ContainerItem | None = None  # bei Schemas: der Datenbank-Rahmen drumherum
         self._rect = QRectF()
         self._drag_last: QPointF | None = None
         self._resize_edge = Edge.NONE
@@ -126,13 +128,17 @@ class ContainerItem(QGraphicsObject):
         return QRectF(self._rect)
 
     @property
+    def header_height(self) -> float:
+        return self._header_h
+
+    @property
     def header_rect(self) -> QRectF:
         return QRectF(self._rect.left(), self._rect.top(), self._rect.width(), self._header_h)
 
     def content_rect(self) -> QRectF:
         """Kleinster Rahmen um die Entitäten (ohne manuelle Vergrößerung)."""
-        if not self.members:
-            return QRectF(0, 0, 200 * self.scale_factor, self._header_h + 2 * self.padding)
+        if not self.members and not self.schemas:  # leer: Mindestgröße am Ankerpunkt
+            return QRectF(self.anchor.x(), self.anchor.y(), 200 * self.scale_factor, self._header_h + 2 * self.padding)
         union = QRectF()
         for item in self.members:
             union = union.united(item.mapRectToScene(item.rect))
@@ -308,6 +314,12 @@ class ContainerItem(QGraphicsObject):
 
     def move_by(self, dx: float, dy: float) -> None:
         """Behälter samt Entitäten (und aufgezogenem Rahmen) verschieben."""
+        if not self.members:
+            if self.owner is not None:  # leeres Schema hängt an seiner Datenbank: die mit verschieben
+                self.owner.move_by(dx, dy)
+                return
+            if self.manual_rect is None:  # leere Datenbank: Lage über den Rahmen merken
+                self.manual_rect = QRectF(self._rect)
         if self.manual_rect is not None:
             self.manual_rect.translate(dx, dy)
         scene = self.scene()

@@ -632,17 +632,28 @@ entschieden ist „mergen statt getrennter Version“ (Abschnitt 10, Repository)
    verändert), dann `startfenster` nach `main`; Tests laufen lassen, pushen
 4. Danach Branches löschen oder als Erinnerung behalten (Michael entscheidet)
 
+**Korrekturen beim Test (2026-12-05, auf `startfenster`):**
+- Strg+W schloss nicht: `_action` übernahm von Standardkürzeln nur die erste Belegung (Strg+F4)
+- Gelöschte Datei verschwand erst später aus „Zuletzt geöffnet“ (Startseite nicht neu aufgebaut)
+- Kopie eines fremden Repository-Diagramms: Vorschlag „<Name> (Kopie)“, danach Hinweis
+- Repository-Verbindung „Übernehmen“ prüft die Datenbank: fremde abgelehnt, Server aus → Rückfrage
+- Leere Datenbank (neues Diagramm ohne Tabellen): Schema-Rahmen lag über der Kopfzeile der
+  Datenbank, beide fest bei (0,0); leere Datenbanken ließen sich nicht verschieben und lagen
+  über vorhandenen. Jetzt: `ContainerItem.anchor`, `DiagramScene._place_empty_schemas()`,
+  leeres Schema verschiebt seine Datenbank mit, erste Tabelle landet im vorhandenen Rahmen
+
 **Starten:** in VS Code unten links den Branch prüfen (`startfenster`), dann im Terminal im
 Projektordner `.venv\Scripts\python -m erd_editor.main` – ohne Argumente erscheint die
 Startseite.
 
 **Startseite testen**
-- [ ] Start ohne Argumente → Startseite statt „Datenbank einlesen“
-- [ ] Die vier Einträge unter „Beginnen“ öffnen dasselbe wie die Menüpunkte
-- [ ] Datei öffnen, Datei → Schließen (Strg+W) → wieder Startseite, Datei steht unter
-      „Zuletzt geöffnet“; Klick darauf öffnet sie
-- [ ] Datei umbenennen oder löschen, dann in der Liste anklicken → Hinweis, Eintrag
-      verschwindet
+- [x] Start ohne Argumente → Startseite statt „Datenbank einlesen“
+- [x] Die vier Einträge unter „Beginnen“ öffnen dasselbe wie die Menüpunkte
+- [x] Datei öffnen, Datei → Schließen (Strg+W) → wieder Startseite, Datei steht unter
+      „Zuletzt geöffnet“; Klick darauf öffnet sie (2026-12-05 behoben: Strg+W fehlte,
+      `_action` übernahm von Standardkürzeln nur die erste Belegung)
+- [x] Datei umbenennen oder löschen, dann in der Liste anklicken → Hinweis, Eintrag
+      verschwindet (2026-12-05 behoben: Startseite wurde nicht neu aufgebaut)
 - [ ] Repository-Diagramm öffnen oder speichern, schließen → steht unter „Repository“ mit
       Owner; Klick verbindet erst jetzt und öffnet es
 - [ ] Repository-Diagramm in pgAdmin löschen, dann in der Liste anklicken → Hinweis, Eintrag
@@ -727,19 +738,22 @@ selbst an.
    die Version 2
 
 **Ausführlich testen (Vorschläge)**
-- [ ] Neues Diagramm (Datei → Neu), Tabellen anlegen, „Im Repository speichern unter …“,
+- [x] Neues Diagramm (Datei → Neu), Tabellen anlegen, „Im Repository speichern unter …“,
       wieder öffnen: Tabellen, Teildiagramme, Notizen, Farben und Darstellung vollständig
 - [ ] Gleichen Namen noch einmal speichern → Rückfrage; „Nein“ ändert nichts, „Ja“ erhöht
       die Version
-- [ ] Zweiter Benutzer: in pgAdmin eine Rolle anlegen (`CREATE ROLE kollegin LOGIN PASSWORD
+- [x] Zweiter Benutzer: in pgAdmin eine Rolle anlegen (`CREATE ROLE kollegin LOGIN PASSWORD
       '…'`, `GRANT CONNECT ON DATABASE erd_repository TO kollegin`), im Dialog als diese
       Rolle verbinden. Diagramme von `postgres` erscheinen grau, öffnen sich schreibgeschützt,
       „Im Repository speichern“ ist ausgegraut, Strg+S legt eine eigene Kopie an
+      (2026-12-05 verbessert: Namensvorschlag „<Name> (Kopie)“, danach Hinweis „Eigene Kopie
+      angelegt – das Original bleibt unverändert“)
 - [ ] Ohne `GRANT CONNECT`: Verbindung wird abgelehnt
 - [ ] Konflikt: dasselbe Diagramm in zwei Editor-Fenstern öffnen, in beiden ändern, erst im
       einen, dann im anderen speichern → zweites meldet „Inzwischen geändert“
-- [ ] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
-      „kein Repository“
+- [x] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
+      „kein Repository“ (2026-12-05 ergänzt: „Übernehmen“ prüft jetzt ebenfalls – fremde
+      Datenbank wird abgelehnt, bei nicht erreichbarem Server Rückfrage)
 - [ ] „Neues Repository anlegen …“ mit dem Namen einer vorhandenen Datenbank → Abbruch,
       nichts verändert; mit neuem Namen → neue Datenbank in pgAdmin sichtbar
 - [ ] Falsches Passwort, Server aus → verständliche Fehlermeldung, kein Absturz

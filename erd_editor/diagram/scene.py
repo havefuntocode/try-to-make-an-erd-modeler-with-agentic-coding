@@ -127,6 +127,7 @@ class DiagramScene(QGraphicsScene):
 
     def _add_schema_item(self, container: ContainerItem, database, schema) -> SchemaItem:
         schema_item = SchemaItem(database, schema, container.colors, self.display_scale)
+        schema_item.owner = container
         self.addItem(schema_item)
         self.schema_items[(database.name, schema.name)] = schema_item
         container.schemas.append(schema_item)
@@ -511,6 +512,18 @@ class DiagramScene(QGraphicsScene):
                 gap += self.SCHEMA_GAP * self.display_scale
             self._place_rows(new_refs, anchors, positions, bottom_of(anchors) + gap, options)
 
+        # Datenbank war bisher leer, ihr Rahmen steht schon: erste Tabellen in den Rahmen setzen
+        for db_name in [n for n in new_databases if not self.containers[n].rect.isNull()]:
+            refs = new_databases.pop(db_name)
+            block = self._layout_databases({db_name: refs}, 0.0)
+            container = self.containers[db_name]
+            target = container.rect.topLeft() + QPointF(container.padding, container.header_height + container.padding)
+            schema = self.schema_items.get((db_name, refs[0].schema)) if refs[0].schema is not None else None
+            if schema is not None:
+                target += QPointF(schema.padding, schema.header_height + schema.padding)
+            dx = target.x() - min(x for x, _ in block.values())
+            dy = target.y() - min(y for _, y in block.values())
+            positions.update({ref: (x + dx, y + dy) for ref, (x, y) in block.items()})
         if new_databases:
             start = bottom_of(positions) + self._database_gap(True) if positions else 0.0
             positions.update(self._layout_databases(new_databases, start))
@@ -704,9 +717,52 @@ class DiagramScene(QGraphicsScene):
         return self.schema_items.get((item.ref.database, item.ref.schema))
 
     def update_containers(self) -> None:
-        """Erst Schemas, dann Datenbanken – die umschließen ihre Schemas."""
-        for frame in self.frames():
-            frame.update_geometry()
+        """Erst Schemas, dann Datenbanken – die umschließen ihre Schemas.
+
+        Leere Rahmen haben keinen Inhalt, an dem sie sich ausrichten: ein leeres Schema
+        kommt in seine Datenbank (unter die Kopfzeile bzw. unter die vorhandenen Tabellen),
+        eine leere Datenbank unter die übrigen – oder dorthin, wohin sie verschoben wurde.
+        """
+        for schema in self.schema_items.values():
+            if schema.members:
+                schema.update_geometry()
+        filled = [c for c in self.containers.values() if c.members]
+        for container in filled:
+            self._place_empty_schemas(container)
+            container.update_geometry()
+        gap = self._database_gap(True)
+        left = min((c.rect.left() for c in filled), default=0.0)
+        next_y = max((c.rect.bottom() + gap for c in filled), default=0.0)
+        for container in self.containers.values():
+            if container.members:
+                continue
+            moved = container.manual_rect is not None
+            container.anchor = container.manual_rect.topLeft() if moved else QPointF(left, next_y)
+            self._place_empty_schemas(container)
+            container.update_geometry()
+            if not moved:
+                next_y = container.rect.bottom() + gap
+
+    def _place_empty_schemas(self, container: ContainerItem) -> None:
+        """Leere Schemas untereinander in ihre Datenbank setzen."""
+        empty = [s for s in container.schemas if not s.members]
+        if not empty:
+            return
+        p = container.padding
+        if container.members:  # unter die vorhandenen Tabellen und Schemas
+            content = QRectF()
+            for item in container.members:
+                content = content.united(item.mapRectToScene(item.rect))
+            for schema in container.schemas:
+                if schema.members:
+                    content = content.united(schema.rect)
+            x, y = content.left(), content.bottom() + p
+        else:  # unter die Kopfzeile der Datenbank
+            x, y = container.anchor.x() + p, container.anchor.y() + container.header_height + p
+        for schema in empty:
+            schema.anchor = QPointF(x, y)
+            schema.update_geometry()
+            y = schema.rect.bottom() + p
 
     def move_container(self, container: ContainerItem, dx: float, dy: float) -> None:
         """Rahmen samt Entitäten (und inneren Rahmen) verschieben; Linien nur einmal neu führen."""

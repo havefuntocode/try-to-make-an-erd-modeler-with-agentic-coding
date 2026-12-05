@@ -195,18 +195,22 @@ class RepositoryDialog(QDialog):
 
     def test_connection(self) -> bool:
         """Verbinden und Kennung prüfen; True, wenn es ein Repository ist."""
+        return self._check() == "ok"
+
+    def _check(self) -> str:
+        """Wie `test_connection`, mit Ergebnis "ok", "not_repository" oder "error" (z. B. Server aus)."""
         try:
             with self._opener(self.profile(), self.password.text()) as repo:
                 count = len(repo.list_diagrams())
                 user = repo.user
         except NotARepositoryError as exc:
             self._show(f"{exc}. Mit „Neues Repository anlegen …“ eine eigene Datenbank dafür anlegen.", False)
-            return False
+            return "not_repository"
         except RepositoryError as exc:
             self._show(f"Fehler: {exc}", False)
-            return False
+            return "error"
         self._show(f"Verbunden als {user} – {count} Diagramm(e) im Repository.", True)
-        return True
+        return "ok"
 
     def create_new(self) -> bool:
         profile = self.profile()
@@ -232,8 +236,29 @@ class RepositoryDialog(QDialog):
         return True
 
     def accept(self) -> None:
-        """Profil merken; Passwort speichern oder – ohne Häkchen – aus dem Tresor nehmen."""
+        """Profil merken; Passwort speichern oder – ohne Häkchen – aus dem Tresor nehmen.
+
+        Vorher wird geprüft: eine Datenbank ohne Repository-Kennung wird nicht übernommen;
+        ist der Server nicht erreichbar, entscheidet der Benutzer.
+        """
         profile = self.profile()
+        result = self._check()
+        if result == "not_repository":
+            QMessageBox.warning(
+                self, "Kein Repository",
+                f"„{profile.database}“ ist keine Repository-Datenbank und wird nicht übernommen.\n\n"
+                "Bitte eine vorhandene Repository-Datenbank angeben oder mit "
+                "„Neues Repository anlegen …“ eine neue anlegen.")
+            return
+        if result == "error":
+            answer = QMessageBox.question(
+                self, "Repository nicht geprüft",
+                "Die Verbindung konnte nicht geprüft werden (siehe Meldung im Dialog).\n\n"
+                "Einstellungen trotzdem übernehmen?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
         if self._initial is not None and self._initial != profile:
             credentials.delete_repository_password(self._initial)  # kein verwaister Eintrag im Tresor
         save_repository_profile(profile)
