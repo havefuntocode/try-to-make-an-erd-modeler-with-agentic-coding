@@ -590,6 +590,15 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
   unter `repository/`, das „Verbindung entfernen“ löscht); `_apply_repository_feature()`
   blendet `REPOSITORY_ACTIONS` und `repository_separator` aus. Ein schon geöffnetes
   Repository-Diagramm bleibt gebunden (Strg+S schreibt weiter ins Repository)
+- Erreichbarkeit des Repositorys (`ui/repository.py`): `start_repository_watch()` erst in
+  `main()` nach `window.show()` (Tests bauen Fenster ohne Überwachung); Prüfung in einem
+  Thread, Ergebnis per Signal (`_ProbeResult`) zurück. `repository_reachable`: None = nicht
+  geprüft, False = Server aus. `conftest._repository_server_answers` ersetzt die Prüfung
+  (Server antwortet); Tests für „aus“ ersetzen `RepositoryMixin.repository_probe` selbst.
+  Startseiten-Einträge bleiben anklickbar, wenn ihre Aktion ausgegraut ist
+  (`StartPage.unavailable_clicked`). Live-Tests brauchen laufende Server, sonst warten sie
+  je Verbindung bis zum Zeitlimit – bei gestopptem Dienst nur
+  `-k "not real_server and not live and not postgres"` laufen lassen
 - Startseite (`ui/start_page.py`): `central_stack` (QStackedWidget) mit Startseite (Index 0)
   und Reitern + Ansicht (Index 1). `start_page_visible()`: keine Datenbank, keine Datei,
   kein Repository-Diagramm; umgeschaltet in `_update_start_page()`, aufgerufen aus
@@ -641,6 +650,14 @@ entschieden ist „mergen statt getrennter Version“ (Abschnitt 10, Repository)
   Datenbank, beide fest bei (0,0); leere Datenbanken ließen sich nicht verschieben und lagen
   über vorhandenen. Jetzt: `ContainerItem.anchor`, `DiagramScene._place_empty_schemas()`,
   leeres Schema verschiebt seine Datenbank mit, erste Tabelle landet im vorhandenen Rahmen
+- Repository-Server aus: Klick fror bis zu 20 s ein (psycopg versucht IPv6 und IPv4 mit je
+  `connect_timeout`), danach technische Fehlermeldung. Jetzt: Prüfung im Hintergrund beim
+  Start und alle 30 s (nur TCP auf Host:Port, ohne Anmeldung/Passwort,
+  `server_reachable()`); nicht erreichbar → „Aus Repository öffnen …“ im Menü ausgegraut,
+  auf der Startseite grau, aber anklickbar mit Hinweis; Überschrift „… – derzeit nicht
+  erreichbar“. Vor jedem Verbinden kurze Prüfung (Sanduhr, ≤ 2 s). Verbindungsfehler in
+  verständlichen Worten (`explain_connect_error()`: Passwort, Datenbank fehlt, keine
+  Freigabe, Server aus), Treibermeldung unter „Details“
 
 **Starten:** in VS Code unten links den Branch prüfen (`startfenster`), dann im Terminal im
 Projektordner `.venv\Scripts\python -m erd_editor.main` – ohne Argumente erscheint die

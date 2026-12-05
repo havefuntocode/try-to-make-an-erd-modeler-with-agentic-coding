@@ -81,7 +81,19 @@ $$""",
 
 
 class RepositoryError(Exception):
-    """Fehler beim Zugriff auf das Repository."""
+    """Fehler beim Zugriff auf das Repository.
+
+    Der Text ist für Anwender gedacht; `detail` enthält – falls vorhanden – die technische
+    Meldung des Treibers (im Editor unter „Details“).
+    """
+
+    def __init__(self, message: str, detail: str | None = None) -> None:
+        super().__init__(message)
+        self.detail = detail
+
+
+class ServerUnreachableError(RepositoryError):
+    """Der Datenbankserver antwortet nicht (Dienst aus, falscher Server/Port, Netzwerk)."""
 
 
 class NotARepositoryError(RepositoryError):
@@ -152,12 +164,66 @@ def _connect(profile: RepositoryProfile, password: str | None, database: str):
             user=profile.user,
             password=password or "",
             dbname=database,
-            connect_timeout=10,
+            connect_timeout=5,  # je Adresse (IPv6 und IPv4) – vorher prüft der Editor per server_reachable()
             row_factory=dict_row,
             autocommit=True,
         )
     except psycopg.Error as exc:
-        raise RepositoryError(f"Verbindung zu {profile.host}/{database} fehlgeschlagen: {exc}") from exc
+        raise explain_connect_error(exc, profile, database) from exc
+
+
+def server_address(profile: RepositoryProfile) -> str:
+    return f"{profile.host}:{profile.port or DEFAULT_PORT}"
+
+
+def server_reachable(profile: RepositoryProfile, timeout: float = 1.5) -> bool:
+    """Antwortet der Server unter Host:Port? Nur ein TCP-Verbindungsversuch – keine Anmeldung,
+    kein Passwort; dauert höchstens `timeout` Sekunden."""
+    import socket
+
+    try:
+        with socket.create_connection((profile.host, profile.port or DEFAULT_PORT), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+# SQLSTATE → verständlicher Text (Platzhalter: user, database, where)
+_CONNECT_ERRORS = {
+    "28P01": "Anmeldung als „{user}“ fehlgeschlagen – das Passwort stimmt nicht.",
+    "28000": "Anmeldung als „{user}“ abgelehnt. Gibt es den Benutzer auf {where}, und darf er sich "
+             "von diesem Rechner aus anmelden?",
+    "3D000": "Die Datenbank „{database}“ gibt es auf {where} nicht.",
+    "42501": "„{user}“ darf sich nicht mit „{database}“ verbinden. Ein Administrator kann das freigeben: "
+             "GRANT CONNECT ON DATABASE {database} TO {user};",
+}
+# falls der Treiber keinen SQLSTATE liefert: typische Textstellen (englisch und deutsch)
+_CONNECT_PATTERNS = [
+    (("password authentication failed", "passwort-authentifizierung"), "28P01"),
+    (("database", "datenbank"), "3D000"),  # nur zusammen mit „does not exist“/„existiert nicht“
+    (("permission denied for database", "keine berechtigung"), "42501"),
+]
+
+
+def explain_connect_error(exc: Exception, profile: RepositoryProfile, database: str) -> RepositoryError:
+    """Treiberfehler beim Verbinden in eine für Anwender lesbare Meldung übersetzen."""
+    detail = str(exc).strip()
+    text = detail.lower()
+    code = getattr(exc, "sqlstate", None)
+    if code not in _CONNECT_ERRORS:
+        code = None
+        missing = "does not exist" in text or "existiert nicht" in text
+        for needles, candidate in _CONNECT_PATTERNS:
+            if any(n in text for n in needles) and (candidate != "3D000" or missing):
+                code = candidate
+                break
+    where = server_address(profile)
+    if code is not None:
+        message = _CONNECT_ERRORS[code].format(user=profile.user, database=database, where=where)
+        return RepositoryError(message, detail)
+    return ServerUnreachableError(
+        f"Der Datenbankserver {where} ist nicht erreichbar. Läuft der PostgreSQL-Dienst, "
+        "und stimmen Server und Port?", detail)
 
 
 def create_repository(profile: RepositoryProfile, password: str | None) -> None:

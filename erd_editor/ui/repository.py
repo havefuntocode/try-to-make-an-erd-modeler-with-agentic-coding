@@ -12,8 +12,11 @@ an. Jede Aktion öffnet eine eigene Verbindung und schließt sie wieder.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QInputDialog, QLineEdit, QMessageBox
 
 from erd_editor.persistence import credentials
@@ -26,6 +29,9 @@ from erd_editor.persistence.repository import (
     Repository,
     RepositoryError,
     RepositoryProfile,
+    ServerUnreachableError,
+    server_address,
+    server_reachable,
 )
 from erd_editor.ui import recent
 from erd_editor.ui.repository_dialog import RepositoryOpenDialog, load_repository_profile
@@ -58,9 +64,106 @@ def repository_feature_enabled() -> bool:
     return app_settings().value(FEATURE_KEY, True, bool)
 
 
+PROBE_TIMEOUT = 1.0  # Sekunden je Adresse (localhost: IPv6 und IPv4)
+WATCH_INTERVAL_MS = 30_000  # so oft wird im Hintergrund nachgesehen, ob der Server antwortet
+
+
+class _ProbeResult(QObject):
+    """Bringt das Ergebnis der Hintergrundprüfung zurück in den GUI-Thread."""
+
+    done = Signal(str, bool)  # Profil-Bezeichnung, erreichbar
+
+
 class RepositoryMixin:
     repo_source: RepositorySource | None = None
     repository_opener = staticmethod(Repository.open)  # in Tests austauschbar
+    repository_probe = staticmethod(server_reachable)  # in Tests austauschbar
+    repository_reachable: bool | None = None  # None = nicht geprüft (oder kein Repository eingerichtet)
+
+    # ------------------------------------------------------------------ Erreichbarkeit
+
+    def start_repository_watch(self) -> None:
+        """Beim Programmstart: Server im Hintergrund prüfen, danach regelmäßig wieder.
+
+        Geprüft wird nur, ob Host:Port antwortet – ohne Anmeldung und ohne Passwort.
+        Die Startseite erscheint sofort; das Ergebnis graut „Aus Repository öffnen“ ggf. aus.
+        """
+        self._probe_result = _ProbeResult(self)
+        self._probe_result.done.connect(self._on_probe_done)
+        self._probe_running = False
+        self._watch_timer = QTimer(self)
+        self._watch_timer.setInterval(WATCH_INTERVAL_MS)
+        self._watch_timer.timeout.connect(self.check_repository_async)
+        self._watch_timer.start()
+        self.check_repository_async()
+
+    def check_repository_async(self) -> None:
+        if not hasattr(self, "_probe_result"):
+            return  # Überwachung nicht gestartet (z. B. in Tests)
+        profile = load_repository_profile() if repository_feature_enabled() else None
+        if profile is None:
+            self._set_repository_reachable(None)
+            return
+        if self._probe_running:
+            return
+        self._probe_running = True
+        probe, notify = self.repository_probe, self._probe_result.done
+
+        def run() -> None:
+            notify.emit(profile.label, bool(probe(profile, PROBE_TIMEOUT)))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _on_probe_done(self, label: str, reachable: bool) -> None:
+        self._probe_running = False
+        profile = load_repository_profile()
+        if profile is not None and profile.label == label:  # inzwischen umgestellt → Ergebnis verwerfen
+            self._set_repository_reachable(reachable)
+
+    def _set_repository_reachable(self, reachable: bool | None) -> None:
+        if reachable == self.repository_reachable:
+            return
+        self.repository_reachable = reachable
+        self._sync_repository_actions()
+        if hasattr(self, "_update_start_page"):
+            self._update_start_page()
+
+    def _show_unreachable(self, profile: RepositoryProfile) -> None:
+        QMessageBox.information(
+            self, "Repository nicht erreichbar",
+            f"Das Repository „{profile.database}“ auf {server_address(profile)} ist derzeit nicht "
+            "erreichbar – es kann keine Verbindung aufgebaut werden.\n\n"
+            "Vermutlich läuft der PostgreSQL-Dienst nicht oder der Server ist ausgeschaltet. "
+            "Sobald er wieder antwortet, ist „Aus Repository öffnen …“ von selbst wieder verfügbar.\n\n"
+            "Diagrammdateien kannst du weiter öffnen und speichern.")
+
+    def _show_repository_error(self, title: str, exc: RepositoryError) -> None:
+        """Fehlermeldung in verständlichen Worten; die technische Meldung unter „Details“."""
+        box = QMessageBox(QMessageBox.Icon.Warning, title, str(exc), QMessageBox.StandardButton.Ok, self)
+        if exc.detail:
+            box.setDetailedText(exc.detail)
+        box.exec()
+
+    def open_repository_from_start_page(self) -> None:
+        """Klick auf der Startseite – auch wenn der Eintrag ausgegraut ist (dann der Hinweis)."""
+        if self.repository_reachable is False:
+            profile = load_repository_profile()
+            if profile is not None:
+                if not self._probe_now(profile):
+                    return
+        self.open_from_repository()
+
+    def _probe_now(self, profile: RepositoryProfile) -> bool:
+        """Kurz prüfen (höchstens ~2 s, Sanduhr); nicht erreichbar → Hinweis."""
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            reachable = bool(self.repository_probe(profile, PROBE_TIMEOUT))
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        self._set_repository_reachable(reachable)
+        if not reachable:
+            self._show_unreachable(profile)
+        return reachable
 
     # ------------------------------------------------------------------ Schalter
 
@@ -88,6 +191,7 @@ class RepositoryMixin:
             separator.setVisible(enabled)
         if hasattr(self, "_update_start_page"):
             self._update_start_page()
+        self.check_repository_async()  # eingeschaltet: neu prüfen; ausgeschaltet: Zustand zurücksetzen
 
     # ------------------------------------------------------------------ Zugang
 
@@ -113,14 +217,27 @@ class RepositoryMixin:
         return load_repository_profile()
 
     def _connect_repository(self, profile: RepositoryProfile) -> Repository | None:
+        # erst kurz prüfen, ob der Server antwortet – sonst hinge das Programm im Verbindungsaufbau
+        if not self._probe_now(profile):
+            return None
         ok, password = self._repository_password(profile)
         if not ok:
             return None
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            return self.repository_opener(profile, password)
-        except RepositoryError as exc:
-            QMessageBox.critical(self, "Repository nicht erreichbar", f"{profile.label}\n\n{exc}")
+            repo = self.repository_opener(profile, password)
+        except ServerUnreachableError:
+            QGuiApplication.restoreOverrideCursor()
+            self._set_repository_reachable(False)
+            self._show_unreachable(profile)
             return None
+        except RepositoryError as exc:
+            QGuiApplication.restoreOverrideCursor()
+            self._show_repository_error("Keine Verbindung zum Repository", exc)
+            return None
+        QGuiApplication.restoreOverrideCursor()
+        self._set_repository_reachable(True)
+        return repo
 
     # ------------------------------------------------------------------ Öffnen
 
@@ -289,6 +406,12 @@ class RepositoryMixin:
         self._sync_repository_actions()
 
     def _sync_repository_actions(self) -> None:
-        action = getattr(self, "named_actions", {}).get("save_repository")
+        actions = getattr(self, "named_actions", {})
+        action = actions.get("save_repository")
         if action is not None:
             action.setEnabled(self.repo_source is None or self.repo_source.editable)
+        opener = actions.get("open_repository")
+        if opener is not None:  # Server antwortet nicht → ausgegraut (Startseite: Klick zeigt Hinweis)
+            unreachable = self.repository_reachable is False
+            opener.setEnabled(not unreachable)
+            opener.setToolTip("Repository derzeit nicht erreichbar" if unreachable else opener.text().replace("&", ""))

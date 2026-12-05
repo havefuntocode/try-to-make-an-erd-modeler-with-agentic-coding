@@ -368,6 +368,8 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         self.start_page = StartPage(self.named_actions, self)
         self.start_page.file_chosen.connect(self.open_recent)
         self.start_page.repository_diagram_chosen.connect(self.open_recent_repository_diagram)
+        self.start_page.unavailable_clicked.connect(
+            lambda name: self.open_repository_from_start_page() if name == "open_repository" else None)
         self.central_stack = QStackedWidget()
         self.central_stack.addWidget(self.start_page)
         self.central_stack.addWidget(diagram_page)
@@ -389,6 +391,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
                 recent.recent_files(), label,
                 recent.recent_repository_diagrams(label) if label else [],
                 repository_feature_enabled(),
+                self.repository_reachable,
             )
         self.central_stack.setCurrentIndex(0 if show else 1)
 
@@ -633,6 +636,8 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
             self.statusBar().showMessage("Repository-Verbindung entfernt", 5000)
         else:
             self.statusBar().showMessage(f"Repository: {dialog.profile().label}", 5000)
+        self._set_repository_reachable(None)  # neues Profil: Zustand neu ermitteln
+        self.check_repository_async()
 
     def add_databases(self, profile: ConnectionProfile, databases: list[Database], add_to_diagram: bool) -> None:
         """Eingelesene Datenbanken anzeigen – neu oder zum Diagramm hinzu.
@@ -939,6 +944,7 @@ def main(argv: list[str] | None = None) -> int:
 
     window = MainWindow()
     window.show()
+    window.start_repository_watch()  # Repository-Server im Hintergrund prüfen (ohne Anmeldung)
     if args.mysql:
         if not args.items:
             QMessageBox.critical(window, "Keine Datenbank", "Bitte mindestens eine Datenbank angeben.\n" + USAGE_HINT)

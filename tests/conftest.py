@@ -202,6 +202,15 @@ def _settings_in_tmp(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _repository_server_answers(monkeypatch):
+    """Erreichbarkeitsprüfung des Repositorys ohne echtes Netzwerk: Server antwortet.
+    Tests für „nicht erreichbar“ ersetzen `RepositoryMixin.repository_probe` selbst."""
+    from erd_editor.ui.repository import RepositoryMixin
+
+    monkeypatch.setattr(RepositoryMixin, "repository_probe", staticmethod(lambda profile, timeout=None: True))
+
+
+@pytest.fixture(autouse=True)
 def _no_modal_dialogs(monkeypatch):
     """Modale Dialoge, die ein Test nicht selbst ersetzt, lassen ihn scheitern statt hängen.
 

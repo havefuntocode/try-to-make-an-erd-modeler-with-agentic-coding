@@ -45,6 +45,7 @@ def _heading(text: str) -> QLabel:
 class StartPage(QWidget):
     file_chosen = Signal(Path)
     repository_diagram_chosen = Signal(object)  # RecentDiagram
+    unavailable_clicked = Signal(str)  # Aktionsname: Eintrag angeklickt, obwohl die Aktion ausgegraut ist
 
     def __init__(self, actions: dict[str, QAction], parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -69,14 +70,17 @@ class StartPage(QWidget):
             button = QPushButton(text)
             button.setFlat(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setStyleSheet("QPushButton { text-align:left; padding:4px 2px; color:#1849A9 }")
             if action.icon().isNull():  # leerer Platzhalter, damit die Texte bündig stehen
                 blank = QPixmap(16, 16)
                 blank.fill(Qt.GlobalColor.transparent)
                 button.setIcon(QIcon(blank))
             else:
                 button.setIcon(action.icon())
-            button.clicked.connect(action.trigger)
+            # bleibt anklickbar, auch wenn die Aktion ausgegraut ist: dann sagt das Programm, warum
+            button.clicked.connect(lambda _=False, n=name, a=action: a.trigger() if a.isEnabled()
+                                   else self.unavailable_clicked.emit(n))
+            action.changed.connect(lambda b=button, a=action: self._style_button(b, a))
+            self._style_button(button, action)
             left.addWidget(button)
             self.buttons[name] = button
         left.addStretch(1)
@@ -128,6 +132,13 @@ class StartPage(QWidget):
         outer.addStretch(1)
 
     @staticmethod
+    def _style_button(button: QPushButton, action: QAction) -> None:
+        """Ausgegraute Aktion: grauer Text und Tooltip mit dem Grund (z. B. Server aus)."""
+        color = "#1849A9" if action.isEnabled() else "#98A2B3"
+        button.setStyleSheet(f"QPushButton {{ text-align:left; padding:4px 2px; color:{color} }}")
+        button.setToolTip("" if action.isEnabled() else action.toolTip())
+
+    @staticmethod
     def _list() -> QListWidget:
         widget = QListWidget()
         widget.setFrameShape(QListWidget.Shape.NoFrame)
@@ -136,8 +147,9 @@ class StartPage(QWidget):
         return widget
 
     def refresh(self, files: list[Path], repository: str | None, diagrams: list[RecentDiagram],
-                repository_enabled: bool) -> None:
-        """Listen neu füllen. `repository` = Bezeichnung des eingerichteten Repositorys oder None."""
+                repository_enabled: bool, reachable: bool | None = None) -> None:
+        """Listen neu füllen. `repository` = Bezeichnung des eingerichteten Repositorys oder None;
+        `reachable` = Ergebnis der Hintergrundprüfung (None = noch nicht geprüft)."""
         self.files.clear()
         for path in files:
             item = QListWidgetItem(f"{path.name}   —   {path.parent}")
@@ -160,7 +172,9 @@ class StartPage(QWidget):
         self._fit(self.diagrams)
         self.repository_heading.setVisible(show_repository)
         self.repository_label.setVisible(show_repository)
-        self.repository_label.setText(repository or "")
+        unreachable = reachable is False
+        self.repository_label.setText((repository or "") + ("  –  derzeit nicht erreichbar" if unreachable else ""))
+        self.repository_label.setStyleSheet(f"color:{'#B42318' if unreachable else '#667085'}")
         self.diagrams.setVisible(show_repository and bool(diagrams))
         self.no_diagrams.setVisible(show_repository and not diagrams)
 
