@@ -675,12 +675,12 @@ Startseite.
       `_action` übernahm von Standardkürzeln nur die erste Belegung)
 - [x] Datei umbenennen oder löschen, dann in der Liste anklicken → Hinweis, Eintrag
       verschwindet (2026-12-05 behoben: Startseite wurde nicht neu aufgebaut)
-- [ ] Repository-Diagramm öffnen oder speichern, schließen → steht unter „Repository“ mit
+- [x] Repository-Diagramm öffnen oder speichern, schließen → steht unter „Repository“ mit
       Owner; Klick verbindet erst jetzt und öffnet es
-- [ ] Repository-Diagramm in pgAdmin löschen, dann in der Liste anklicken → Hinweis, Eintrag
+- [x] Repository-Diagramm in pgAdmin löschen, dann in der Liste anklicken → Hinweis, Eintrag
       verschwindet
 - [x] Server aus: Startseite erscheint trotzdem sofort (kein Warten beim Start)
-- [ ] „Repository-Funktionen anzeigen“ aus → Repository-Teil der Startseite verschwindet
+- [x] „Repository-Funktionen anzeigen“ aus → Repository-Teil der Startseite verschwindet
 - [x] Ungespeicherte Änderungen, dann Strg+W → Rückfrage; „Abbrechen“ lässt das Diagramm offen
 
 ### Stand 2026-12-03
