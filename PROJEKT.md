@@ -335,9 +335,16 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
       (z. B. Linux ohne Desktop) gibt `set_password()` False zurück → Hinweis, Einlesen läuft
       weiter, Passwort wird beim nächsten Mal abgefragt. Kein Klartext-Ersatz (`keyrings.alt`).
       Tests: `tests/test_credentials.py`. SQL-Server-Windows-Anmeldung unter Linux nicht geprüft
-- [ ] Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile): Name in allen Verweisen
-      nachziehen (Tabellenverweise, FKs, Positionen, Farben, Rahmen, Teildiagramme,
-      Notiz-Verbindungen, Linien-Überschreibungen). Dialektwechsel bewusst nicht
+- [x] Datenbank umbenennen (2026-12-05): Doppelklick auf die Kopfzeile des Datenbank-Rahmens
+      oder Modell bearbeiten → „Datenbank umbenennen …“ (nimmt die Datenbank der markierten
+      Tabelle, sonst die einzige Modell-Datenbank, sonst Auswahl). Nur Modell-Datenbanken;
+      eingelesene behalten ihren Namen (Hinweis „Schreibgeschützt“). Dialog mit Prüfung
+      (leer, vergeben, unverändert). Nachgezogen werden FKs (auch aus anderen Datenbanken),
+      View-Abhängigkeiten, Positionen, Farbe, Rahmen, Schema-Rahmen, Notiz-Verbindungen,
+      Teildiagramme samt deren Layouts und Linien-Überschreibungen; ein Rückgängig-Schritt.
+      Code: `model/editing.rename_database`, `model/layout.rename_database_in_layout`,
+      `ui/modeling.RenameDatabaseDialog`, Signal `DiagramScene.database_activated`.
+      Tests `tests/test_rename_database.py`. Dialektwechsel bewusst nicht
 - [ ] Klären: Michael hatte eine Box ohne DB-Rahmen, die nicht bearbeitbar war
       (Weg unbekannt; laut Code bekommt jede Datenbank einen Rahmen)
 - [x] Zentraler Diagrammspeicher in PostgreSQL („Repository“, Idee 2026-12-03, umgesetzt
@@ -631,8 +638,10 @@ Checklisten unten vollständig getestet und nach `main` übernommen (Vorspulen, 
 sich seit `949d40a` nicht verändert). Die Branches `repository` und `startfenster` sind
 gelöscht, lokal und auf GitHub; ihre Commits stecken in `main`. 768 Tests grün.
 
+Danach fertig: Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile oder Menü
+Modell bearbeiten, 780 Tests grün) – Michael probiert es noch aus.
+
 Nächste Kandidaten (Abschnitt 10, „Später“):
-- Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile)
 - Klären: Box ohne DB-Rahmen, nicht bearbeitbar (Weg unbekannt)
 - UNIQUE-Häkchen direkt an der Spalte im Tabelleneditor, gefilterte eindeutige Indexe
 - Programm legt eine neue Datenbank selbst an (Variante 2, noch nicht entschieden)

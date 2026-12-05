@@ -7,7 +7,7 @@ Keine Qt-Abhängigkeit.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from erd_editor.model.schema import TableRef
@@ -63,3 +63,25 @@ class Layout:
     display: DisplayOptions = field(default_factory=DisplayOptions)
     notation: str = "crowsfoot"
     notes: list[Note] = field(default_factory=list)
+
+
+def rename_database_in_layout(layout: Layout, old: str, new: str) -> Layout:
+    """Layout nach dem Umbenennen einer Datenbank: Positionen, Farbe, Rahmen und Notizen mitnehmen.
+
+    Liefert ein neues Layout (Rückgängig hält das alte fest).
+    """
+
+    def ref(r: TableRef) -> TableRef:
+        return replace(r, database=new) if r.database == old else r
+
+    def key(name: str) -> str:
+        return new if name == old else name
+
+    return replace(
+        layout,
+        positions={ref(r): p for r, p in layout.positions.items()},
+        database_colors={key(n): c for n, c in layout.database_colors.items()},
+        frames={key(n): f for n, f in layout.frames.items()},
+        schema_frames={(key(d), s): f for (d, s), f in layout.schema_frames.items()},
+        notes=[replace(n, entity=ref(n.entity)) if n.entity is not None else n for n in layout.notes],
+    )

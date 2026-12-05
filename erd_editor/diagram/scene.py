@@ -45,6 +45,7 @@ class DiagramScene(QGraphicsScene):
     # Rechtsklick auf eine Linie: RelationItem, Bildschirmposition
     relation_context_requested = Signal(object, object)
     entity_activated = Signal(object)  # Doppelklick auf eine Box: TableRef
+    database_activated = Signal(str)  # Doppelklick auf die Kopfzeile eines Datenbank-Rahmens
     note_activated = Signal(str)  # Doppelklick auf eine Notiz: ID
     # Rechtsklick: Notiz (ID), Box (TableRef) oder freie Fläche (Szenenposition) + Bildschirmposition
     note_context_requested = Signal(str, object)

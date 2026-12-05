@@ -2,8 +2,9 @@
 
 Als Mixin für `MainWindow`. Jede Änderung erzeugt ein neues Diagramm
 (siehe `model/editing.py`) und landet als ein Schritt auf dem
-Rückgängig-Stapel. Benennt man eine Tabelle um, wandern ihre Positionen,
-Teildiagramm-Zugehörigkeit und Überschreibungen mit.
+Rückgängig-Stapel. Benennt man eine Tabelle oder Datenbank um, wandern
+Positionen, Farben, Rahmen, Notizen, Teildiagramm-Zugehörigkeit und
+Überschreibungen mit.
 """
 
 from __future__ import annotations
@@ -30,9 +31,12 @@ from erd_editor.model.editing import (
     delete_relationship,
     add_table,
     delete_table,
+    rename_database,
+    rename_ref,
     replace_table,
     take_over_as_model,
 )
+from erd_editor.model.layout import rename_database_in_layout
 from erd_editor.model.types import DEFAULT_SCHEMAS
 from erd_editor.persistence.document import DiagramDocument
 from erd_editor.ui.relationship_dialog import RelationshipDialog
@@ -105,6 +109,45 @@ class DatabaseDialog(QDialog):
             f"Eine Datenbank „{name}“ gibt es schon." if name in self._taken else "")
         self.message.setText(problem)
         self.box.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not problem)
+
+
+class RenameDatabaseDialog(QDialog):
+    """Neuer Name für eine Modell-Datenbank; OK nur bei einem freien, geänderten Namen."""
+
+    def __init__(self, name: str, taken: set[str], parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Datenbank umbenennen")
+        self.setMinimumWidth(400)
+        self._old, self._taken = name, taken - {name}
+        self.name = QLineEdit(name)
+        self.name.selectAll()
+        self.message = QLabel()
+        self.message.setStyleSheet("color:#B42318")
+        self.box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.box.button(QDialogButtonBox.StandardButton.Ok).setText("Umbenennen")
+        self.box.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        self.box.accepted.connect(self.accept)
+        self.box.rejected.connect(self.reject)
+        form = QFormLayout(self)
+        hint = QLabel("Verweise im Diagramm (Fremdschlüssel, Views, Teildiagramme, Notizen) "
+                      "werden mit umbenannt.")
+        hint.setWordWrap(True)
+        form.addRow(hint)
+        form.addRow("Neuer Name:", self.name)
+        form.addRow(self.message)
+        form.addRow(self.box)
+        self.name.textChanged.connect(self._validate)
+        self._validate()
+
+    def new_name(self) -> str:
+        return self.name.text().strip()
+
+    def _validate(self, *_args) -> None:
+        name = self.new_name()
+        problem = "Bitte einen Namen eingeben." if not name else (
+            f"Eine Datenbank „{name}“ gibt es schon." if name in self._taken else "")
+        self.message.setText(problem)
+        self.box.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not problem and name != self._old)
 
 
 class ModelingMixin:
@@ -217,6 +260,59 @@ class ModelingMixin:
         diagram = self._try(lambda: take_over_as_model(self.document.diagram, name))
         if diagram is not None:
             self.apply_model_change(diagram, f"„{name}“ als Modell übernehmen")
+
+    def rename_database_dialog(self, name: str | None = None) -> None:
+        """Modell-Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile oder Menü).
+
+        Ohne `name`: die Datenbank der markierten Tabelle, sonst die einzige
+        Modell-Datenbank, sonst Auswahl. Eingelesene sind schreibgeschützt.
+        """
+        databases = self.document.diagram.databases
+        if name is None:
+            modeled = [db.name for db in databases if db.modeled]
+            selected = {ref.database for ref in self.selected_refs()} & set(modeled)
+            if len(selected) == 1:
+                name = selected.pop()
+            elif len(modeled) == 1:
+                name = modeled[0]
+            elif not modeled:
+                QMessageBox.information(self, "Datenbank umbenennen",
+                                        "Das Diagramm enthält keine Modell-Datenbank – eingelesene "
+                                        "Datenbanken behalten ihren Namen aus der Datenbank.")
+                return
+            else:
+                name, ok = QInputDialog.getItem(self, "Datenbank umbenennen", "Welche Datenbank?", modeled, 0, False)
+                if not ok:
+                    return
+        db = self.document.diagram.database(name)
+        if db is None:
+            return
+        if not db.modeled:
+            self._read_only_notice(name)
+            return
+        dialog = RenameDatabaseDialog(name, {d.name for d in databases}, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.rename_database(name, dialog.new_name())
+
+    def rename_database(self, old: str, new: str) -> None:
+        """Umbenennen als ein Rückgängig-Schritt; Layout, Teildiagramme und Überschreibungen wandern mit."""
+        diagram = self._try(lambda: rename_database(self.document.diagram, old, new))
+        new = new.strip()
+        if diagram is None or diagram is self.document.diagram:
+            return
+        before = self.snapshot()
+        doc = self.document
+        doc.diagram = diagram
+        doc.layout = rename_database_in_layout(doc.layout, old, new)
+        for sd in doc.subdiagrams:
+            sd.tables = [rename_ref(r, old, new) for r in sd.tables]
+            if sd.layout is not None:
+                sd.layout = rename_database_in_layout(sd.layout, old, new)
+        doc.overrides = {(rename_ref(child, old, new), fk): o for (child, fk), o in doc.overrides.items()}
+        self.show_view(self.current_view, keep_view=True)
+        text = f"Datenbank „{old}“ in „{new}“ umbenennen"
+        self.record_document(before, text)
+        self.statusBar().showMessage(text)
 
     # ------------------------------------------------------------------ Tabellen
 

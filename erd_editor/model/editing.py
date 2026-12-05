@@ -58,6 +58,36 @@ def add_database(diagram: Diagram, name: str, dialect: Dialect, schema: str | No
     return new
 
 
+def rename_database(diagram: Diagram, old: str, new: str) -> Diagram:
+    """Modell-Datenbank umbenennen; Fremdschlüssel und View-Abhängigkeiten auf sie werden nachgezogen.
+
+    Eingelesene Datenbanken bleiben unverändert (ihr Name ist der in der Datenbank,
+    Neu einlesen braucht ihn). Layout, Teildiagramme und Überschreibungen zieht
+    `rename_database_refs` bzw. die Oberfläche nach.
+    """
+    new = new.strip()
+    if not is_editable(diagram, old):
+        raise EditError(f"Datenbank {old!r} ist eingelesen und schreibgeschützt")
+    if not new:
+        raise EditError("Bitte einen Namen für die Datenbank angeben")
+    if new == old:
+        return diagram
+    if diagram.database(new) is not None:
+        raise EditError(f"Eine Datenbank {new!r} gibt es schon")
+    result = _clone(diagram)
+    result.database(old).name = new
+    for _, table in result.tables():
+        for fk in table.foreign_keys:
+            fk.referenced_table = rename_ref(fk.referenced_table, old, new)
+        table.view_dependencies = [rename_ref(dep, old, new) for dep in table.view_dependencies]
+    return result
+
+
+def rename_ref(ref: TableRef, old: str, new: str) -> TableRef:
+    """Tabellenverweis in die umbenannte Datenbank umhängen (andere bleiben gleich)."""
+    return replace(ref, database=new) if ref.database == old else ref
+
+
 def take_over_as_model(diagram: Diagram, database: str) -> Diagram:
     """Eingelesene Datenbank bearbeitbar machen (Verbindung wird gelöst)."""
     new = _clone(diagram)

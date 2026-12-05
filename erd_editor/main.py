@@ -120,6 +120,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
         self.scene.gesture_finished.connect(self._push_gesture)
         self.scene.relation_context_requested.connect(self.relation_menu)
         self.scene.entity_activated.connect(self.edit_table)
+        self.scene.database_activated.connect(self.rename_database_dialog)
         self.scene.note_activated.connect(self.edit_note)
         self.scene.note_context_requested.connect(self.note_menu)
         self.scene.entity_context_requested.connect(self.entity_menu)
@@ -205,6 +206,7 @@ class MainWindow(ModelingMixin, NotesMixin, RepositoryMixin, ToolbarMixin, Subdi
 
         model_menu = self.menuBar().addMenu("&Modell bearbeiten")
         model_menu.addAction(self._named("new_database", self._action("Neue &Datenbank …", self.new_database_dialog)))
+        model_menu.addAction(self._named("rename_database", self._action("Datenbank &umbenennen …", lambda: self.rename_database_dialog())))
         model_menu.addAction(self._named("new_table", self._action("Neue &Tabelle …", self.new_table_dialog, QKeySequence("Ctrl+Shift+N"))))
         model_menu.addAction(self._named("new_view", self._action("Neue &View …", self.new_view_dialog, QKeySequence("Ctrl+Shift+V"))))
         model_menu.addAction(self._action("Tabelle &bearbeiten …", self._edit_selected_table, QKeySequence("Return")))

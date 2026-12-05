@@ -5,7 +5,8 @@ an den Rand gezogen, wächst der Behälter mit. Zusätzlich kann der Nutzer
 den Rahmen an der linken, rechten und unteren Kante sowie an den unteren
 Ecken größer aufziehen (`manual_rect`); kleiner als der Inhalt wird er nie.
 
-Verschieben über die Kopfzeile; dabei wandern alle Entitäten mit.
+Verschieben über die Kopfzeile; dabei wandern alle Entitäten mit. Doppelklick auf die
+Kopfzeile eines Datenbank-Rahmens meldet `database_activated` (Umbenennen).
 Klicks auf die freie Fläche gehen an die Ansicht weiter (Auswahlrahmen).
 """
 
@@ -15,7 +16,7 @@ from enum import Flag, auto
 from html import escape
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGraphicsObject,
@@ -62,6 +63,7 @@ class ContainerItem(QGraphicsObject):
     INFO_PT = 8.5
     BORDER_STYLE = Qt.PenStyle.SolidLine
     Z = -2.0  # hinter Schemas (-1.5), Linien (-1) und Entitäten (0)
+    ACTIVATES_DATABASE = True  # Doppelklick auf die Kopfzeile → Datenbank umbenennen
 
     def __init__(self, database: Database, colors: ContainerColors, color_index: int = 0, scale: float = 1.0) -> None:
         super().__init__()
@@ -119,6 +121,8 @@ class ContainerItem(QGraphicsObject):
         if db.connection_profile:
             lines.append(f"Verbindung: {escape(db.connection_profile)}")
         lines.append("Kopfzeile ziehen: verschieben · Rand ziehen: größer aufziehen")
+        if db.modeled:
+            lines.append("Doppelklick auf die Kopfzeile: umbenennen")
         return "<br>".join(lines)
 
     # ------------------------------------------------------------------ Geometrie
@@ -281,6 +285,18 @@ class ContainerItem(QGraphicsObject):
         else:
             event.ignore()
 
+    def mouseDoubleClickEvent(self, event: QGraphicsSceneMouseEvent) -> None:
+        scene = self.scene()
+        if (self.ACTIVATES_DATABASE and event.button() == Qt.MouseButton.LeftButton
+                and self.header_rect.contains(event.pos()) and hasattr(scene, "database_activated")):
+            # wie bei Boxen: Dialog erst nach dem Mausereignis, die Szene wird danach neu aufgebaut
+            self._drag_last = None
+            self.unsetCursor()
+            event.accept()
+            QTimer.singleShot(0, lambda s=scene, name=self.database.name: _activate(s, name))
+            return
+        super().mouseDoubleClickEvent(event)  # Standard: wie ein Mausdruck (Rand aufziehen, Auswahlrahmen)
+
     def hoverMoveEvent(self, event: QGraphicsSceneHoverEvent) -> None:
         edge = self.edge_at(event.pos())
         if edge in _CURSORS:
@@ -329,3 +345,14 @@ class ContainerItem(QGraphicsObject):
             for item in self.members:
                 item.moveBy(dx, dy)
             self.update_geometry()
+
+
+def _activate(scene, name: str) -> None:
+    """Doppelklick nachträglich melden – Maus vorher freigeben."""
+    try:
+        grabber = scene.mouseGrabberItem()
+    except RuntimeError:  # Szene inzwischen gelöscht
+        return
+    if grabber is not None:
+        grabber.ungrabMouse()
+    scene.database_activated.emit(name)

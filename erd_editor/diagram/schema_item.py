@@ -31,6 +31,7 @@ class SchemaItem(ContainerItem):
     INFO_PT = 7.5
     BORDER_STYLE = Qt.PenStyle.DashLine
     Z = -1.5  # vor dem Datenbank-Behälter, hinter Linien und Entitäten
+    ACTIVATES_DATABASE = False
 
     def __init__(self, database: Database, schema: Schema, db_colors: ContainerColors, scale: float = 1.0) -> None:
         self.schema = schema  # vor super(), weil dort schon der Tooltip entsteht
