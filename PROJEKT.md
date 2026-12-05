@@ -340,8 +340,9 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
       Notiz-Verbindungen, Linien-Überschreibungen). Dialektwechsel bewusst nicht
 - [ ] Klären: Michael hatte eine Box ohne DB-Rahmen, die nicht bearbeitbar war
       (Weg unbekannt; laut Code bekommt jede Datenbank einen Rahmen)
-- [ ] Zentraler Diagrammspeicher in PostgreSQL („Repository“, Idee 2026-12-03, Rahmen
-      entschieden, Umsetzung noch nicht begonnen) – optional, JSON-Dateien bleiben daneben:
+- [x] Zentraler Diagrammspeicher in PostgreSQL („Repository“, Idee 2026-12-03, umgesetzt
+      auf Branch `repository`, getestet und am 2026-12-05 nach `main` übernommen) – optional,
+      JSON-Dateien bleiben daneben:
   - **Ablage als Dokument (Variante A, entschieden):** keine Normalisierung des ER-Modells;
     Schema und Layout als `jsonb` im vorhandenen JSON-Format (inkl. Teildiagramme, Notizen).
     Tabellen etwa `erd_repository_info` (Kennung, Schemaversion), `diagram` (id, Name,
@@ -393,7 +394,7 @@ Entitäten und Beziehungen selbst anlegen, ohne Datenbankverbindung.
           für eine schlanke Ausgabe ohne Datenbank-Schreibzugriff, statt eines eigenen Branches
   - **Entschieden (2026-12-04):** nach dem ausführlichen Test nach `main` übernehmen, keine
     getrennte Version ohne Repository; wer es nicht braucht, blendet es mit dem Schalter aus
-- [x] Startseite (2026-12-04, Branch `startfenster`, baut auf `repository` auf): Start ohne
+- [x] Startseite (2026-12-04, Branch `startfenster`, am 2026-12-05 nach `main` übernommen): Start ohne
       Einlese-Dialog; solange kein Diagramm offen ist, zeigt das Fenster links „Beginnen“
       (Neues Diagramm, Diagrammdatei öffnen, Datenbank einlesen, Aus Repository öffnen –
       dieselben QActions wie im Menü), rechts „Zuletzt geöffnet“ (lokale `.erd.json`) und
@@ -623,23 +624,23 @@ wieder – so muss `erd_test_shop` nicht neu eingespielt werden.
 
 ## 13. Offene Punkte
 
-### Stand 2026-12-04 – hier weitermachen
+### Stand 2026-12-05 – hier weitermachen
 
-**Branches** (alle gepusht, `main` seit `949d40a` unverändert):
+Zentraler Diagrammspeicher (Repository) und Startseite sind fertig, von Michael nach den
+Checklisten unten vollständig getestet und nach `main` übernommen (Vorspulen, `main` hatte
+sich seit `949d40a` nicht verändert). Die Branches `repository` und `startfenster` sind
+gelöscht, lokal und auf GitHub; ihre Commits stecken in `main`. 768 Tests grün.
 
-| Branch | Inhalt | Zustand |
-|---|---|---|
-| `main` | Stand bis CHECK-Constraints, Datei-Dialoge, Passwortspeicher | unverändert |
-| `repository` | zentraler Diagrammspeicher in PostgreSQL + Schalter „Repository-Funktionen anzeigen“ | fertig, 735 Tests grün |
-| `startfenster` | baut auf `repository` auf: Startseite, Datei → Schließen | fertig, 745 Tests grün |
+Nächste Kandidaten (Abschnitt 10, „Später“):
+- Datenbank umbenennen (Doppelklick auf die Rahmen-Kopfzeile)
+- Klären: Box ohne DB-Rahmen, nicht bearbeitbar (Weg unbekannt)
+- UNIQUE-Häkchen direkt an der Spalte im Tabelleneditor, gefilterte eindeutige Indexe
+- Programm legt eine neue Datenbank selbst an (Variante 2, noch nicht entschieden)
+- Idee: Anbindung an generative KI (Abschnitt 10, noch nicht entschieden)
 
-**Nächster Schritt (vereinbart für 2026-12-05):** Branches nach `main` übernehmen –
-entschieden ist „mergen statt getrennter Version“ (Abschnitt 10, Repository):
-1. Michael testet auf `startfenster` (enthält alles) nach den Checklisten unten
-2. Gefundene Fehler auf dem Branch beheben
-3. Erst `repository` nach `main` (Vorspulen ohne Konflikte, `main` hat sich nicht
-   verändert), dann `startfenster` nach `main`; Tests laufen lassen, pushen
-4. Danach Branches löschen oder als Erinnerung behalten (Michael entscheidet)
+Die Abschnitte darunter halten den Testverlauf von Repository und Startseite fest.
+
+### Test von Repository und Startseite (2026-12-04/05, abgeschlossen)
 
 **Korrekturen beim Test (2026-12-05, auf `startfenster`):**
 - Strg+W schloss nicht: `_action` übernahm von Standardkürzeln nur die erste Belegung (Strg+F4)
