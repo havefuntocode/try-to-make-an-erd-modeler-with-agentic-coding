@@ -770,7 +770,7 @@ selbst an.
       „Im Repository speichern“ ist ausgegraut, Strg+S legt eine eigene Kopie an
       (2026-12-05 verbessert: Namensvorschlag „<Name> (Kopie)“, danach Hinweis „Eigene Kopie
       angelegt – das Original bleibt unverändert“)
-- [ ] Ohne `GRANT CONNECT`: Verbindung wird abgelehnt
+- [x] Ohne `GRANT CONNECT`: Verbindung wird abgelehnt (2026-12-05: Meldung „kollegin darf sich nicht mit … verbinden“)
 - [ ] Konflikt: dasselbe Diagramm in zwei Editor-Fenstern öffnen, in beiden ändern, erst im
       einen, dann im anderen speichern → zweites meldet „Inzwischen geändert“
 - [x] „Verbindung testen“ gegen eine fremde Datenbank (z. B. `erd_test_shop`) → Hinweis
